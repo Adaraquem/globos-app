@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07071A">
+<title>GLOBOS</title>
+<!--
+  ============================================================================
+  GLOBOS — primera versión
+  ============================================================================
+  Un solo archivo. Se abre con doble clic. No hay que instalar nada.
+
+  CÓMO ESTÁ ORGANIZADO ESTE ARCHIVO (de arriba abajo)
+    A. Estilos (CSS): colores, tipografías y forma de los paneles.
+    B. Estructura (HTML): el lienzo de la escena, el marcador y los paneles.
+    C. Programa (JavaScript), en secciones numeradas:
+         1. Configuración       números de las fórmulas, paleta, textos
+         2. Almacenamiento      la ÚNICA parte que toca localStorage
+         3. Estado en memoria   los globos, las tareas y los ajustes
+         4. Tiempo              el reloj de la app (se puede adelantar)
+         5. Mecánica            altura, subida, rescate, agregación, ánimo
+         6. Sonido              pitidos de arcade
+         7. Escena              el dibujo en píxeles: cielo, niño, globos, palomas
+         8. Interfaz            paneles, formularios y botones
+         9. Panel de pruebas    adelantar el reloj, ver alturas, calibrar
+        10. Arranque
+
+  PANEL DE PRUEBAS (oculto)
+    Toca 5 veces seguidas la fecha del marcador (arriba, al centro),
+    o escribe en el teclado: ↑ ↑ ↓ ↓ ← → ← → B A.
+
+  CONEXIÓN FUTURA CON GOOGLE TASKS (todavía NO construida)
+    Todo el acceso a datos pasa por el objeto "almacen" (sección 2).
+    Para conectar Google Tasks basta con completar "AlmacenGoogleTasks"
+    y cambiar una línea. Funciones que esa implementación tiene que cubrir:
+        leerGlobos, guardarGlobo
+        leerAcciones, guardarAccion, eliminarAccion
+        leerRescates, guardarRescate, eliminarRescate
+        leerAjustes, guardarAjustes, borrarTodo
+    Qué dato va a dónde:
+        A Google Tasks  → las tareas: título, nota, fecha y si está completada.
+                          Cada globo corresponde a una lista, por IDENTIFICADOR.
+        Solo en la app  → globos, alturas, materiales, periodicidades,
+                          jerarquía, rescates y motivos.
+    Google no sabe nada de palomas: esa es la frontera.
+  ============================================================================
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%2307071A'/%3E%3Crect x='2' y='1' width='4' height='4' fill='%23FF4D4D'/%3E%3Crect x='1' y='2' width='6' height='2' fill='%23FF4D4D'/%3E%3Crect x='3' y='5' width='2' height='1' fill='%23FF4D4D'/%3E%3Crect x='4' y='6' width='1' height='2' fill='%239A9AC8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================================================
+   A. ESTILOS
+   Regla de la casa: colores planos, sin degradados, sin esquinas redondas.
+   =========================================================================== */
+:root {
+  --espacio: #07071A;      /* cielo alto, casi negro */
+  --cielo-medio: #0E0E2C;
+  --cielo-bajo: #171748;
+  --panel: #0B0B1E;        /* fondo de los paneles */
+  --panel-2: #17173F;
+  --linea: #2E2E78;
+  --tinta: #F2F0FF;        /* texto */
+  --tenue: #9A9AC8;        /* texto secundario */
+  --amarillo: #FFD23B;
+  --cian: #3BD4FF;
+  --rosa: #FF7AC8;
+  --verde: #4DE08A;
+  --rojo: #FF4D4D;
+  --f-arcade: 'Press Start 2P', 'Silkscreen', 'Courier New', monospace;   /* solo rótulos de 1 a 3 palabras */
+  --f-interfaz: 'Silkscreen', 'Courier New', monospace;                    /* botones y títulos */
+  --f-datos: 'VT323', 'Courier New', monospace;                            /* números y textos cortos */
+  --f-lectura: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;   /* párrafos largos */
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: var(--espacio); color: var(--tinta);
+}
+body {
+  font-family: var(--f-interfaz); font-size: 12px;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; }
+.oculto { display: none !important; }
+.c-cian { color: var(--cian); } .c-amarillo { color: var(--amarillo); }
+.c-rosa { color: var(--rosa); } .c-verde { color: var(--verde); }
+.tenue { color: var(--tenue); }
+
+/* ---- La escena ---- */
+#lienzo {
+  position: fixed; left: 0; top: 0; display: block;
+  image-rendering: crisp-edges; image-rendering: pixelated;
+}
+/* líneas de pantalla de tubo, muy suaves */
+#trama {
+  position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.17) 2px, rgba(0,0,0,.17) 3px);
+}
+
+/* ---- Marcador de arcade (arriba) ---- */
+#marcador {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 3;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 6px;
+  padding: calc(9px + env(safe-area-inset-top)) 10px 0;
+  pointer-events: none;
+}
+#marcador .celda {
+  display: flex; align-items: center; gap: 8px; pointer-events: auto;
+  background: none; border: 0; padding: 0; text-align: left; min-width: 0;
+}
+#marcador .centro { flex-direction: column; gap: 0; text-align: center; cursor: default; padding: 0 6px; }
+#marcador .der { justify-content: flex-end; text-align: right; }
+.rotulo { display: block; font-family: var(--f-arcade); font-size: 8px; line-height: 1; white-space: nowrap; }
+.valor {
+  display: block; margin-top: 6px; font-family: var(--f-arcade); font-size: 10px; line-height: 1;
+  color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: clip; max-width: 36vw;
+}
+#retrato {
+  width: 32px; height: 32px; flex: none; background: var(--cielo-bajo);
+  image-rendering: crisp-edges; image-rendering: pixelated;
+  box-shadow: 0 0 0 2px var(--linea);
+}
+#retrato.cambio { animation: destello .5s steps(1) 1; }
+@keyframes destello { 0%, 50% { box-shadow: 0 0 0 2px var(--amarillo); } 25%, 75% { box-shadow: 0 0 0 2px var(--linea); } }
+
+/* ---- Pantalla de título (solo cuando no hay globos) ---- */
+#titulo {
+  position: fixed; left: 0; right: 0; top: 17%; z-index: 3;
+  text-align: center; pointer-events: none; padding: 0 8px;
+}
+#titulo h1 {
+  margin: 0; font-family: var(--f-arcade); font-weight: 400; line-height: 1;
+  font-size: clamp(34px, 11.5vw, 88px); letter-spacing: 2px;
+}
+#titulo h1 span { display: inline-block; text-shadow: 4px 4px 0 var(--linea); animation: brinco 1.4s steps(1) infinite; }
+#titulo h1 span:nth-child(1) { color: #FF4D4D; animation-delay: 0s; }
+#titulo h1 span:nth-child(2) { color: #FFD23B; animation-delay: .12s; }
+#titulo h1 span:nth-child(3) { color: #4DE08A; animation-delay: .24s; }
+#titulo h1 span:nth-child(4) { color: #3BD4FF; animation-delay: .36s; }
+#titulo h1 span:nth-child(5) { color: #B57BFF; animation-delay: .48s; }
+#titulo h1 span:nth-child(6) { color: #FF7AC8; animation-delay: .60s; }
+@keyframes brinco { 0% { transform: translateY(0); } 50% { transform: translateY(-8px); } 100% { transform: translateY(0); } }
+#titulo .lema { margin: 22px 0 0; font-family: var(--f-datos); font-size: 22px; color: var(--tenue); letter-spacing: 1px; }
+#titulo .parpadeo { margin: 26px 0 0; font-family: var(--f-arcade); font-size: 10px; color: var(--amarillo); animation: parpadeo 1s steps(1) infinite; }
+#titulo .jugador { margin: 18px 0 0; font-family: var(--f-arcade); font-size: 8px; color: var(--cian); }
+@keyframes parpadeo { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+
+/* ---- Avisos breves y etiqueta del globo señalado ---- */
+#aviso {
+  position: fixed; z-index: 12; left: 50%; top: calc(62px + env(safe-area-inset-top));
+  transform: translateX(-50%); max-width: min(92vw, 440px); text-align: center;
+  background: var(--panel); color: var(--tinta); padding: 8px 12px;
+  font-family: var(--f-datos); font-size: 20px; line-height: 1.15;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--amarillo);
+  display: none; pointer-events: none;
+}
+#aviso.visible { display: block; }
+#etiqueta {
+  position: fixed; z-index: 4; display: none; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, -100%); padding: 3px 6px 4px;
+  background: var(--tinta); color: var(--espacio); font-size: 10px; text-transform: uppercase;
+}
+
+/* ---- Botones ---- */
+.boton {
+  font-family: var(--f-interfaz); font-size: 12px; text-transform: uppercase; line-height: 1.1;
+  min-height: 40px; padding: 8px 12px; border: 0; cursor: pointer;
+  color: var(--tinta); background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea);
+}
+.boton:active { transform: translateY(2px); }
+.boton:focus-visible, .casilla:focus-visible, .muestra:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px; }
+.boton.principal { background: var(--amarillo); color: var(--espacio); font-weight: 700; box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); }
+.boton.suave { background: transparent; color: var(--tenue); box-shadow: none; }
+.boton.mini { min-height: 30px; padding: 4px 8px; }
+.boton.cerrar { min-width: 40px; background: transparent; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+.enlace { background: none; border: 0; padding: 8px 4px; cursor: pointer; font-family: var(--f-datos); font-size: 20px; color: var(--tenue); text-decoration: underline; }
+
+/* ---- Barra inferior ---- */
+#barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
+  height: calc(60px + env(safe-area-inset-bottom));
+  padding: 0 10px env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+#barra > * { pointer-events: auto; }
+#barra .izq { justify-self: start; } #barra .der { justify-self: end; }
+#barra .boton.suave { font-size: 10px; padding: 8px 4px; }
+#barra .invita { animation: invita 1.2s steps(1) infinite; }
+@keyframes invita { 0% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); } 50% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--tinta); } 100% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); } }
+
+/* ---- Ventana (el globo abierto, formularios, archivo, pruebas) ---- */
+#ventana {
+  --acento: var(--cian);
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
+  max-height: 88vh; max-height: 88dvh; display: flex; flex-direction: column;
+  background: var(--panel); padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -3px 0 var(--panel), 0 -6px 0 var(--acento);
+  transform: translateY(106%); visibility: hidden;
+  transition: transform .25s steps(5), visibility 0s .25s;
+}
+#ventana.abierta { transform: none; visibility: visible; transition: transform .25s steps(5), visibility 0s; }
+@media (min-width: 760px) {
+  #ventana {
+    left: auto; right: 18px; top: 66px; bottom: 78px; width: 404px; max-height: none; padding-bottom: 0;
+    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--acento);
+    transform: translateX(118%);
+  }
+}
+.v-cabeza { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-bottom: 3px solid var(--panel-2); }
+.v-cabeza h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.15; text-transform: uppercase; overflow-wrap: anywhere; }
+.v-cabeza .migas { display: block; font-size: 10px; font-weight: 400; color: var(--tenue); margin-bottom: 2px; }
+.icono-globo { width: 28px; height: 38px; flex: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.v-cuerpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px 18px; scrollbar-width: thin; scrollbar-color: var(--linea) var(--panel); }
+.bloque { padding: 14px 0 4px; }
+.bloque + .bloque { border-top: 3px solid var(--panel-2); margin-top: 10px; }
+.bloque h3 { margin: 0 0 10px; font-family: var(--f-arcade); font-size: 8px; font-weight: 400; line-height: 1.6; color: var(--acento); }
+.dato { font-family: var(--f-datos); font-size: 20px; line-height: 1.15; margin: 6px 0; }
+.dato.grande { font-size: 40px; line-height: .9; margin: 0; }
+.lectura { font-family: var(--f-lectura); font-size: 14px; line-height: 1.5; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* campos de texto */
+input[type=text], input[type=number], input[type=date], textarea, select {
+  width: 100%; border: 0; border-radius: 0; outline: none; appearance: none; -webkit-appearance: none;
+  font-family: var(--f-datos); font-size: 21px; line-height: 1.1; color: var(--tinta);
+  background: #04040E; padding: 8px 10px; box-shadow: 0 0 0 2px var(--linea);
+  user-select: text; -webkit-user-select: text; color-scheme: dark;
+}
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 2px var(--amarillo); }
+textarea { font-family: var(--f-lectura); font-size: 16px; line-height: 1.4; resize: vertical; }
+input::placeholder, textarea::placeholder { color: #5A5A8C; }
+label.campo { display: block; margin: 0 0 14px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
+label.campo > span { display: block; margin-bottom: 6px; }
+
+/* tareas */
+.tarea { display: grid; grid-template-columns: 38px 1fr auto; gap: 4px; align-items: start; padding: 7px 0; border-bottom: 2px dotted var(--panel-2); }
+.casilla { position: relative; width: 28px; height: 28px; margin: 1px 0 0 2px; padding: 0; border: 0; cursor: pointer; background: #04040E; box-shadow: inset 0 0 0 3px var(--tinta); }
+.casilla.hecha { background: var(--verde); box-shadow: inset 0 0 0 3px var(--verde); }
+.casilla.hecha::after {
+  content: ''; position: absolute; left: 4px; top: 13px; width: 3px; height: 3px; background: var(--espacio);
+  box-shadow: 3px 3px 0 var(--espacio), 6px 6px 0 var(--espacio), 9px 3px 0 var(--espacio), 12px 0 0 var(--espacio), 15px -3px 0 var(--espacio), 18px -6px 0 var(--espacio);
+}
+.t-titulo { font-family: var(--f-datos); font-size: 22px; line-height: 1.1; padding-top: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.tarea.hecha .t-titulo { color: var(--tenue); text-decoration: line-through; cursor: default; }
+.t-nota { display: block; font-family: var(--f-lectura); font-size: 12px; line-height: 1.35; color: var(--tenue); margin-top: 2px; }
+.t-vence { font-family: var(--f-datos); font-size: 17px; color: var(--tenue); padding-top: 7px; white-space: nowrap; }
+.nueva-tarea { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 12px; }
+.nueva-tarea .boton { min-width: 44px; font-size: 16px; font-weight: 700; }
+.tarea-editor { display: grid; gap: 10px; padding: 10px 0 12px; border-bottom: 2px dotted var(--panel-2); }
+.en-linea { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--tenue); white-space: nowrap; }
+
+/* estado del globo */
+.altura { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.medidor { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 14px; }
+.medidor i { background: var(--panel-2); }
+.medidor i.on { background: var(--c, var(--amarillo)); }
+.extremos { display: flex; justify-content: space-between; margin: 5px 0 10px; font-size: 8px; color: var(--tenue); }
+.perdigones { display: flex; gap: 8px; margin: 8px 0; }
+.perdigones i { width: 12px; height: 12px; background: var(--amarillo); }
+.perdigones i.comido { background: var(--linea); }
+
+/* racimo: los hijos y cuánto arrastra cada uno */
+.fila-hijo { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 8px 4px; border: 0; background: none; cursor: pointer; text-align: left; border-bottom: 2px dotted var(--panel-2); }
+.fila-hijo .punto { width: 12px; height: 12px; }
+.fila-hijo .nombre { font-size: 12px; text-transform: uppercase; overflow-wrap: anywhere; }
+.fila-hijo .dato { margin: 0; }
+.arrastre { grid-column: 2 / 4; height: 8px; background: var(--panel-2); }
+.arrastre i { display: block; height: 100%; background: var(--rosa); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 4px 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; background: var(--linea); }
+input[type=range]::-moz-range-track { height: 8px; background: var(--linea); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -9px; border: 0; border-radius: 0; background: var(--amarillo); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: var(--amarillo); }
+
+/* historial */
+.fila-historia { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; padding: 2px 0; }
+.fila-historia .dato { margin: 2px 0; overflow-wrap: anywhere; }
+
+/* formulario de globo */
+.muestras, .pesos { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.muestra { width: 32px; height: 32px; padding: 0; border: 0; cursor: pointer; background: var(--c); }
+.muestra.elegido { box-shadow: inset 0 0 0 4px var(--c), inset 0 0 0 8px var(--espacio); }
+.peso { width: 44px; height: 44px; padding: 0; border: 0; cursor: pointer; background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea); display: grid; place-items: center; }
+.peso i { background: var(--tenue); }
+.peso.elegido { box-shadow: 0 0 0 2px var(--amarillo); } .peso.elegido i { background: var(--amarillo); }
+.materiales { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.material { padding: 10px; border: 0; cursor: pointer; text-align: left; background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea); }
+.material b { display: block; font-size: 12px; text-transform: uppercase; }
+.material span { display: block; font-family: var(--f-datos); font-size: 18px; line-height: 1.05; color: var(--tenue); margin-top: 4px; }
+.material.elegido { box-shadow: 0 0 0 2px var(--amarillo); } .material.elegido b { color: var(--amarillo); }
+.ritmo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
+.ritmo input { width: 68px; text-align: center; }
+.rotulo-campo { display: block; font-size: 10px; color: var(--tenue); text-transform: uppercase; margin: 0 0 8px; }
+details > summary { cursor: pointer; padding: 10px 0; font-size: 12px; color: var(--cian); text-transform: uppercase; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '+ '; } details[open] > summary::before { content: '- '; }
+.error-suave { font-family: var(--f-datos); font-size: 19px; color: var(--amarillo); margin: 0 0 12px; }
+
+/* tabla del panel de pruebas */
+table.alturas { width: 100%; border-collapse: collapse; font-family: var(--f-datos); font-size: 18px; }
+table.alturas th { font-family: var(--f-interfaz); font-size: 8px; font-weight: 400; color: var(--tenue); text-align: left; padding: 2px 4px; text-transform: uppercase; }
+table.alturas td { padding: 2px 4px; border-top: 2px dotted var(--panel-2); overflow-wrap: anywhere; }
+.parametros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.parametros label { font-size: 10px; color: var(--tenue); }
+.parametros input { margin-top: 5px; }
+
+/* ---- La pregunta del rescate ---- */
+#pregunta {
+  position: fixed; z-index: 11; left: 10px; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom));
+  max-width: 460px; margin: 0 auto; padding: 14px 12px 8px; display: none;
+  background: var(--panel); box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--amarillo);
+}
+#pregunta.abierta { display: block; animation: aparecer .2s steps(3) 1; }
+@keyframes aparecer { 0% { transform: translateY(24px); } 100% { transform: translateY(0); } }
+#pregunta .p-titulo { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--amarillo); text-transform: uppercase; line-height: 1.25; }
+#pregunta .p-globo { margin: 0 0 12px; font-family: var(--f-datos); font-size: 20px; color: var(--tenue); }
+#pregunta .p-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ---- Telón entre pantallas ---- */
+#telon {
+  position: fixed; inset: 0; z-index: 30; background: var(--espacio); pointer-events: none;
+  transform: scaleY(0); transform-origin: top; transition: transform .24s steps(6);
+}
+#telon.cerrado { transform: scaleY(1); pointer-events: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  #titulo h1 span, #titulo .parpadeo, #barra .invita, #retrato.cambio { animation: none; }
+  #ventana, #telon { transition-duration: 0s; }
+}
+</style>
+</head>
+
+<body>
+<!-- =========================================================================
+     B. ESTRUCTURA
+     ========================================================================= -->
+<canvas id="lienzo" role="img" aria-label="Un niño sostiene globos bajo un cielo de noche"></canvas>
+<div id="trama" aria-hidden="true"></div>
+
+<header id="marcador">
+  <div class="celda">
+    <canvas id="retrato" width="8" height="8" role="img" aria-label="Ánimo del niño"></canvas>
+    <div><span class="rotulo c-cian">EN MANO</span><span class="valor" id="m-mano">00/00</span></div>
+  </div>
+  <button class="celda centro" data-accion="fecha" aria-label="Fecha de hoy">
+    <span class="rotulo c-amarillo" id="m-rotulo">HOY</span><span class="valor" id="m-fecha">--</span>
+  </button>
+  <div class="celda der">
+    <div><span class="rotulo c-rosa">PALOMAS</span><span class="valor" id="m-palomas">00</span></div>
+  </div>
+</header>
+
+<div id="titulo" class="oculto">
+  <h1 aria-label="Globos"><span>G</span><span>L</span><span>O</span><span>B</span><span>O</span><span>S</span></h1>
+  <p class="lema">UN GLOBO POR CADA PARTE DE TU VIDA</p>
+  <p class="parpadeo">TOCA PARA INFLAR EL PRIMERO</p>
+  <p class="jugador">1 JUGADOR</p>
+</div>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+<div id="etiqueta" aria-hidden="true"></div>
+<nav id="barra" aria-label="Acciones"></nav>
+<section id="ventana" role="dialog" aria-label="Panel"></section>
+<section id="pregunta" role="dialog" aria-label="Pregunta"></section>
+<div id="telon" class="cerrado" aria-hidden="true"></div>
+<input type="file" id="archivo-importar" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* ===========================================================================
+   C. PROGRAMA
+   =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   1. CONFIGURACIÓN
+   Estos números son una PROPUESTA y se pueden calibrar desde el panel de
+   pruebas sin tocar el código.
+   --------------------------------------------------------------------------- */
+const PARAMETROS_POR_DEFECTO = {
+  lambdaCaucho: 0.25,   // cuánto sube por día un globo de caucho descuidado
+  lambdaVidrio: 0.50,   // ídem para vidrio (sube el doble de rápido)
+  dmaxCaucho: 4,        // techo de días para rescatar un globo de caucho
+  dmaxVidrio: 5,        // techo de días para rescatar uno de vidrio
+  rhoMin: -8,           // compensación en "Nada"
+  rhoMax: 1,            // compensación en "Totalmente"
+};
+
+// Colores de los globos, asignados en rotación al crear
+const PALETA_GLOBOS = ['#FF4D4D', '#FFD23B', '#4DE08A', '#5B8DFF', '#B57BFF', '#FF9A3B', '#3BD4FF', '#FF7AC8'];
+
+// Un globo elevado no cambia de tono: se mezcla con el cielo, hasta un 70 %
+const COLOR_CIELO_MEZCLA = '#2A2A66';   // bruma azul de la noche: se apaga, pero sigue reconocible arriba
+const MEZCLA_MAXIMA = 0.7;
+
+const MOTIVOS = {
+  'olvido': 'Olvido',
+  'falta-de-tiempo': 'Falta de tiempo',
+  'evitacion': 'Lo estaba evitando',
+  'dejo-de-importarme': 'Dejó de importarme',
+};
+const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+/* Utilidades pequeñas */
+const $ = (id) => document.getElementById(id);
+const limitar = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
+const copiar = (objeto) => (objeto == null ? null : JSON.parse(JSON.stringify(objeto)));
+const dosCifras = (n) => String(n).padStart(2, '0');
+function nuevoId(prefijo) { return prefijo + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function escapar(texto) {
+  return String(texto == null ? '' : texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------------------------------------------------------------------------
+   2. ALMACENAMIENTO
+   La app NUNCA toca localStorage fuera de aquí. Todo pasa por "almacen".
+   Hay dos implementaciones con las mismas funciones:
+     - AlmacenLocal        guarda en este navegador. Es la que está activa.
+     - AlmacenGoogleTasks  declarada pero sin construir (para después).
+   --------------------------------------------------------------------------- */
+const AlmacenLocal = {
+  prefijo: 'globos.v1.',
+  memoria: {},   // respaldo por si el navegador no deja usar localStorage
+
+  _leer(nombre, porDefecto) {
+    try {
+      const texto = localStorage.getItem(this.prefijo + nombre);
+      return texto ? JSON.parse(texto) : (nombre in this.memoria ? this.memoria[nombre] : porDefecto);
+    } catch (error) {
+      return nombre in this.memoria ? this.memoria[nombre] : porDefecto;
+    }
+  },
+  _escribir(nombre, valor) {
+    this.memoria[nombre] = valor;
+    try { localStorage.setItem(this.prefijo + nombre, JSON.stringify(valor)); }
+    catch (error) { console.warn('No se pudo guardar en el navegador:', error); }
+  },
+  _guardarEnLista(nombre, elemento) {
+    const lista = this._leer(nombre, []);
+    const i = lista.findIndex((x) => x.id === elemento.id);
+    if (i >= 0) lista[i] = elemento; else lista.push(elemento);
+    this._escribir(nombre, lista);
+  },
+  _quitarDeLista(nombre, id) {
+    this._escribir(nombre, this._leer(nombre, []).filter((x) => x.id !== id));
+  },
+
+  async leerGlobos() { return this._leer('globos', []); },
+  async guardarGlobo(globo) { this._guardarEnLista('globos', globo); },
+  async leerAcciones() { return this._leer('acciones', []); },
+  async guardarAccion(accion) { this._guardarEnLista('acciones', accion); },
+  async eliminarAccion(id) { this._quitarDeLista('acciones', id); },
+  async leerRescates() { return this._leer('rescates', []); },
+  async guardarRescate(registro) { this._guardarEnLista('rescates', registro); },
+  async eliminarRescate(id) { this._quitarDeLista('rescates', id); },
+  async leerAjustes() { return this._leer('ajustes', {}); },
+  async guardarAjustes(ajustes) { this._escribir('ajustes', ajustes); },
+  async borrarTodo() {
+    this.memoria = {};
+    for (const nombre of ['globos', 'acciones', 'rescates', 'ajustes']) {
+      try { localStorage.removeItem(this.prefijo + nombre); } catch (error) { /* nada */ }
+    }
+  },
+};
+
+/* PARA DESPUÉS. No está construida ni activa: solo deja la puerta abierta.
+   Cuando se implemente, las TAREAS vivirán en Google Tasks (en los dos
+   sentidos) y todo lo demás seguirá guardándose en la app. */
+const AlmacenGoogleTasks = {
+  idCliente: '',   // identificador de cliente OAuth de Google Cloud (se pega aquí)
+
+  // Pide permiso al usuario y guarda el acceso a su cuenta.
+  async conectar() { throw new Error('Google Tasks todavía no está construido.'); },
+
+  // Globos: NO van a Google. Se guardarían aparte (ver la pregunta P-001 del wiki).
+  async leerGlobos() { throw new Error('Sin construir'); },
+  async guardarGlobo(globo) { throw new Error('Sin construir'); },
+
+  // Acciones: cada globo es una lista de Google Tasks, guardada por IDENTIFICADOR.
+  // leerAcciones trae las tareas de todas las listas vinculadas, con la hora REAL
+  // en que se completó cada una. guardarAccion crea o actualiza la tarea en Google.
+  async leerAcciones() { throw new Error('Sin construir'); },
+  async guardarAccion(accion) { throw new Error('Sin construir'); },
+  async eliminarAccion(id) { throw new Error('Sin construir'); },
+
+  // Rescates y ajustes: solo la app. Google no sabe nada de palomas.
+  async leerRescates() { throw new Error('Sin construir'); },
+  async guardarRescate(registro) { throw new Error('Sin construir'); },
+  async eliminarRescate(id) { throw new Error('Sin construir'); },
+  async leerAjustes() { throw new Error('Sin construir'); },
+  async guardarAjustes(ajustes) { throw new Error('Sin construir'); },
+  async borrarTodo() { throw new Error('Sin construir'); },
+};
+
+// ← La única línea que hay que cambiar para pasar de una implementación a otra.
+const almacen = AlmacenLocal;
+
+/* ---------------------------------------------------------------------------
+   3. ESTADO EN MEMORIA
+   --------------------------------------------------------------------------- */
+const estado = {
+  globos: [],     // todos, activos y soltados, en orden de creación
+  acciones: [],   // las tareas, pendientes y completadas
+  rescates: [],   // historial de rescates terminados o interrumpidos
+  ajustes: {
+    desfaseDias: 0,           // días que el reloj de la app va adelantado (pruebas)
+    sonido: true,
+    ultimoDiaVisto: null,
+    parametros: Object.assign({}, PARAMETROS_POR_DEFECTO),
+  },
+};
+function guardarAjustes() { almacen.guardarAjustes(estado.ajustes); }
+function parametros() { return estado.ajustes.parametros; }
+
+/* ---------------------------------------------------------------------------
+   4. TIEMPO
+   Los días se manejan como texto "AAAA-MM-DD". El reloj de la app es el real
+   más un desfase, para poder simular el paso de los días.
+   --------------------------------------------------------------------------- */
+function ahora() { return new Date(Date.now() + estado.ajustes.desfaseDias * 86400000); }
+function fechaISO(fecha) { return fecha.getFullYear() + '-' + dosCifras(fecha.getMonth() + 1) + '-' + dosCifras(fecha.getDate()); }
+function hoy() { return fechaISO(ahora()); }
+function numeroDeDia(iso) { const p = iso.split('-').map(Number); return Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000); }
+function diaDesdeNumero(n) { const f = new Date(n * 86400000); return f.getUTCFullYear() + '-' + dosCifras(f.getUTCMonth() + 1) + '-' + dosCifras(f.getUTCDate()); }
+function sumarDias(iso, n) { return diaDesdeNumero(numeroDeDia(iso) + n); }
+function diasEntre(desde, hasta) { return numeroDeDia(hasta) - numeroDeDia(desde); }
+function fechaCorta(iso) { const p = iso.split('-').map(Number); return p[2] + ' ' + MESES[p[1] - 1]; }
+
+/* ---------------------------------------------------------------------------
+   5. MECÁNICA
+   El corazón de la app. Resumen:
+     - Cada día que un globo no cumple su ritmo, SUBE:  h ← h + λ·(1 − h)
+     - Solo BAJA con un rescate, que cuesta días distintos con acción.
+     - Un globo con hijos toma su altura de ellos (función CES).
+   Cada globo guarda una "foto" de cómo amaneció hoy (alturaAmanecer y
+   rescateAmanecer). El estado de hoy se calcula siempre desde esa foto más
+   las tareas completadas hoy. Así, cinco tareas el mismo día avanzan un solo
+   día, y desmarcar una tarea deshace su efecto limpiamente.
+   --------------------------------------------------------------------------- */
+function buscarGlobo(id) { return estado.globos.find((g) => g.id === id) || null; }
+function hijosActivos(globo) { return estado.globos.filter((g) => g.padreId === globo.id && g.estadoGlobo === 'activo'); }
+function esPadre(globo) { return hijosActivos(globo).length > 0; }
+function accionesDe(globo) { return estado.acciones.filter((a) => a.globoId === globo.id); }
+function tieneTareasPropias(globo) { return estado.acciones.some((a) => a.globoId === globo.id); }
+function diaDeAccion(accion) { return accion.completadaEn ? fechaISO(new Date(accion.completadaEn)) : null; }
+function rescateActivo(globo) { return !!(globo.rescate && !globo.rescate.terminadoEn); }
+
+// ¿Está en la escena? Activo, y si tiene padre, el padre también.
+function estaEnEscena(globo) {
+  if (globo.estadoGlobo !== 'activo') return false;
+  if (!globo.padreId) return true;
+  const padre = buscarGlobo(globo.padreId);
+  return !!padre && padre.estadoGlobo === 'activo';
+}
+
+// ¿Tiene altura propia que sube y baja? Los globos sin hijos, siempre.
+// Un padre, solo si además tiene tareas propias (entra a la cuenta como un hijo más).
+function participa(globo) { return estaEnEscena(globo) && (!esPadre(globo) || tieneTareasPropias(globo)); }
+
+function lambdaDe(globo) { return globo.material === 'vidrio' ? parametros().lambdaVidrio : parametros().lambdaCaucho; }
+function dmaxDe(globo) { return globo.material === 'vidrio' ? parametros().dmaxVidrio : parametros().dmaxCaucho; }
+function diasParaRescatar(globo, altura) { return 1 + Math.round(altura * (dmaxDe(globo) - 1)); }
+
+// Cuenta las acciones completadas entre dos días, ambos incluidos.
+function contarAcciones(globo, desdeDia, hastaDia) {
+  const d1 = numeroDeDia(desdeDia), d2 = numeroDeDia(hastaDia);
+  let cuenta = 0;
+  for (const a of estado.acciones) {
+    if (a.globoId !== globo.id || a.estado !== 'completada' || !a.completadaEn) continue;
+    const d = numeroDeDia(diaDeAccion(a));
+    if (d >= d1 && d <= d2) cuenta++;
+  }
+  return cuenta;
+}
+
+// Al amanecer de "dia": ¿se cumplió el ritmo en los X días anteriores? (ventana deslizante)
+function cumpliaAlAmanecer(globo, dia) {
+  return contarAcciones(globo, sumarDias(dia, -globo.periodicidadX), sumarDias(dia, -1)) >= globo.periodicidadN;
+}
+// Período de gracia: un globo no sube durante sus primeros X días.
+function enGracia(globo, dia) { return diasEntre(globo.graciaDesde || globo.creadoEn, dia) <= globo.periodicidadX; }
+
+// Guarda (o actualiza) un rescate en el historial.
+function registrarRescate(globo, rescate, fecha, terminado) {
+  const registro = {
+    id: globo.id + '|' + rescate.iniciadoEn, globoId: globo.id, fecha: fecha, iniciadoEn: rescate.iniciadoEn,
+    alturaInicial: rescate.alturaInicial, diasRequeridos: rescate.diasRequeridos,
+    motivo: rescate.motivo || null, terminado: terminado,
+  };
+  const i = estado.rescates.findIndex((r) => r.id === registro.id);
+  if (i >= 0 && JSON.stringify(estado.rescates[i]) === JSON.stringify(registro)) return;
+  if (i >= 0) estado.rescates[i] = registro; else estado.rescates.push(registro);
+  almacen.guardarRescate(registro);
+}
+
+// AMANECER: lo que pasa al empezar un día nuevo. Se ejecuta una sola vez por día.
+function amanecer(globo, dia) {
+  // 1. Un rescate que terminó ayer ya quedó en el historial: se cierra.
+  if (globo.rescate && globo.rescate.terminadoEn) globo.rescate = null;
+
+  // 2. Los días de rescate viejos salen de la ventana. Lo ya bajado NO se pierde.
+  if (globo.rescate) {
+    const limite = numeroDeDia(dia) - Math.max(globo.periodicidadX, 7);
+    globo.rescate.diasCumplidos = globo.rescate.diasCumplidos.filter((d) => numeroDeDia(d) >= limite);
+    if (globo.rescate.diasCumplidos.length === 0) {
+      registrarRescate(globo, globo.rescate, dia, false);   // quedó a medias; el globo se queda donde está
+      globo.rescate = null;
+    }
+  }
+
+  // 3. La subida: h ← h + λ·(1 − h). Nunca llega a 1.
+  if (participa(globo) && !enGracia(globo, dia) && !cumpliaAlAmanecer(globo, dia)) {
+    globo.altura = globo.altura + lambdaDe(globo) * (1 - globo.altura);
+  }
+
+  // 4. La foto del amanecer.
+  globo.alturaAmanecer = globo.altura;
+  globo.rescateAmanecer = copiar(globo.rescate);
+  globo.ultimoRecalculo = dia;
+}
+
+// EL DÍA: parte de la foto del amanecer y aplica las tareas completadas ese día.
+// Se puede llamar las veces que sea: siempre da lo mismo.
+function aplicarDia(globo, dia) {
+  let altura = globo.alturaAmanecer;
+  let rescate = copiar(globo.rescateAmanecer);
+  const anterior = globo.rescate;
+
+  if (participa(globo) && altura > 0 && contarAcciones(globo, dia, dia) > 0) {
+    if (!rescate) {
+      // Sale la paloma. El costo se fija aquí y no se recalcula.
+      rescate = { diasRequeridos: diasParaRescatar(globo, altura), alturaInicial: altura, diasCumplidos: [], iniciadoEn: dia, motivo: null, terminadoEn: null };
+    }
+    if (!rescate.diasCumplidos.includes(dia)) {
+      rescate.diasCumplidos.push(dia);                              // un día distinto, por muchas tareas que haya
+      altura = altura - rescate.alturaInicial / rescate.diasRequeridos;
+      if (rescate.diasCumplidos.length >= rescate.diasRequeridos || altura < 0.0005) {
+        altura = 0;                                                 // último día: vuelve a la mano
+        rescate.terminadoEn = dia;
+      }
+    }
+  }
+  // El motivo ya respondido se conserva si es el mismo rescate.
+  if (rescate && anterior && anterior.iniciadoEn === rescate.iniciadoEn && anterior.motivo) rescate.motivo = anterior.motivo;
+
+  globo.altura = Math.max(0, altura);
+  globo.rescate = rescate;
+
+  // Historial: se anota el rescate terminado hoy, y se borra si se deshizo.
+  const idVigente = rescate && rescate.terminadoEn === dia ? globo.id + '|' + rescate.iniciadoEn : null;
+  for (const r of estado.rescates.filter((x) => x.globoId === globo.id && x.terminado && x.fecha === dia && x.id !== idVigente)) {
+    estado.rescates = estado.rescates.filter((x) => x.id !== r.id);
+    almacen.eliminarRescate(r.id);
+  }
+  if (idVigente) registrarRescate(globo, rescate, dia, true);
+}
+
+// RECÁLCULO: pone al día todos los globos. Es idempotente: si pasaron diez
+// días se aplican los diez, una vez cada uno; abrir dos veces no sube nada.
+function recalcularTodo() {
+  const diaHoy = hoy();
+  for (const globo of estado.globos) {
+    if (!estaEnEscena(globo)) continue;        // los soltados quedan congelados
+
+    // Si empieza a tener altura propia (p. ej. se quedó sin hijos), arranca con gracia.
+    const ahoraParticipa = participa(globo);
+    if (ahoraParticipa && !globo.participaba) { globo.graciaDesde = diaHoy; globo.alturaAmanecer = globo.altura; }
+    globo.participaba = ahoraParticipa;
+
+    let dia = globo.ultimoRecalculo;
+    while (numeroDeDia(dia) < numeroDeDia(diaHoy)) {
+      aplicarDia(globo, dia);                  // cierra el día que terminó
+      dia = sumarDias(dia, 1);
+      amanecer(globo, dia);                    // y amanece el siguiente
+    }
+    if (dia === diaHoy) aplicarDia(globo, diaHoy);
+    almacen.guardarGlobo(globo);
+  }
+}
+
+/* --- Agregación: la altura de un globo con hijos (función CES) --- */
+function componentesDe(padre) {
+  const lista = hijosActivos(padre).map((hijo) => ({ globo: hijo, peso: hijo.peso, altura: hijo.altura, esPropio: false }));
+  if (tieneTareasPropias(padre)) lista.push({ globo: padre, peso: padre.peso, altura: padre.altura, esPropio: true });
+  return lista;
+}
+function agregarCES(componentes, compensacion) {
+  const p = parametros();
+  const rho = p.rhoMin + (p.rhoMax - p.rhoMin) * (compensacion / 100);
+  const pesoTotal = componentes.reduce((suma, c) => suma + c.peso, 0);
+  if (pesoTotal <= 0) return 0;
+  let salud;
+  if (Math.abs(rho) < 0.05) {
+    // Cerca de cero la fórmula no se puede evaluar: se usa su límite, la media geométrica.
+    salud = 1;
+    for (const c of componentes) {
+      const s = 1 - c.altura;
+      if (s <= 0) { salud = 0; break; }
+      salud *= Math.pow(s, c.peso / pesoTotal);
+    }
+  } else {
+    let suma = 0, hayCero = false;
+    for (const c of componentes) {
+      const s = 1 - c.altura;
+      if (s <= 0) { if (rho < 0) { hayCero = true; break; } continue; }   // caso aparte: no dividir por cero
+      suma += (c.peso / pesoTotal) * Math.pow(s, rho);
+    }
+    salud = hayCero ? 0 : Math.pow(suma, 1 / rho);
+  }
+  if (!isFinite(salud)) salud = 0;
+  return limitar(1 - salud, 0, 1);
+}
+// La altura que se ve: propia si no tiene hijos, agregada si los tiene.
+function alturaDe(globo) {
+  if (esPadre(globo)) return agregarCES(componentesDe(globo), globo.compensacion);
+  return globo.altura;
+}
+// Cuánto está arrastrando cada hijo al padre: lo que bajaría el padre si ese hijo estuviera en la mano.
+function arrastres(padre) {
+  const componentes = componentesDe(padre);
+  const total = agregarCES(componentes, padre.compensacion);
+  return componentes.map((c, i) => {
+    const sinEl = componentes.map((x, j) => (j === i ? Object.assign({}, x, { altura: 0 }) : x));
+    return Object.assign({}, c, { arrastre: Math.max(0, total - agregarCES(sinEl, padre.compensacion)) });
+  });
+}
+function fraseCompensacion(valor) {
+  if (valor <= 15) return 'Nada: si uno está muy descuidado, arrastra al padre casi por completo.';
+  if (valor <= 40) return 'Poco: el más descuidado pesa mucho más que los demás.';
+  if (valor <= 65) return 'A medias: los que van bien ayudan, pero no tapan al que va mal.';
+  if (valor <= 90) return 'Bastante: los que van bien compensan buena parte del descuido de otro.';
+  return 'Totalmente: es un promedio. Uno bien cuidado compensa por completo a otro.';
+}
+
+/* --- Ánimo del niño --- */
+function saludDelConjunto() {
+  const lista = estado.globos.filter((g) => g.estadoGlobo === 'activo' && !g.padreId);
+  if (!lista.length) return 1;
+  let suma = 0, pesos = 0;
+  for (const g of lista) { suma += g.peso * (1 - alturaDe(g)); pesos += g.peso; }
+  return suma / pesos;
+}
+function animoDelNino() {
+  const s = saludDelConjunto();
+  if (s >= 0.8) return 'contento';
+  if (s >= 0.5) return 'neutro';
+  if (s >= 0.2) return 'preocupado';
+  return 'triste';
+}
+
+/* --- Operaciones sobre globos y tareas --- */
+function normalizarGlobo(g) {
+  const dia = hoy();
+  const base = {
+    nombre: 'Globo', color: PALETA_GLOBOS[0], peso: 3, material: 'caucho', periodicidadN: 1, periodicidadX: 7,
+    padreId: null, compensacion: 50, notaProposito: '', altura: 0, ultimoRecalculo: dia, rescate: null,
+    estadoGlobo: 'activo', creadoEn: dia, graciaDesde: g.creadoEn || dia, alturaAmanecer: g.altura || 0,
+    rescateAmanecer: null, participaba: true, soltadoEn: null,
+  };
+  for (const campo in base) if (g[campo] === undefined) g[campo] = base[campo];
+  return g;
+}
+function crearGlobo(datos) {
+  const globo = normalizarGlobo(Object.assign({ id: nuevoId('g') }, datos));
+  globo.color = globo.color || PALETA_GLOBOS[estado.globos.length % PALETA_GLOBOS.length];
+  estado.globos.push(globo);
+  almacen.guardarGlobo(globo);
+  recalcularTodo();
+  return globo;
+}
+function crearAccion(globo, titulo) {
+  const accion = { id: nuevoId('a'), globoId: globo.id, titulo: titulo, nota: '', vence: null, estado: 'pendiente', completadaEn: null, creadaEn: ahora().toISOString() };
+  estado.acciones.push(accion);
+  almacen.guardarAccion(accion);
+  recalcularTodo();
+  return accion;
+}
+// Completar una tarea. Devuelve qué pasó, para que la escena lo muestre.
+function completarAccion(accion) {
+  const globo = buscarGlobo(accion.globoId);
+  const antes = { altura: globo.altura, teniaRescate: !!globo.rescate };
+  accion.estado = 'completada';
+  accion.completadaEn = ahora().toISOString();   // la hora real en que se completó
+  almacen.guardarAccion(accion);
+  recalcularTodo();
+  return {
+    salioPaloma: !antes.teniaRescate && !!globo.rescate,
+    avanzo: globo.altura < antes.altura - 1e-9,
+    termino: antes.altura > 0 && !!(globo.rescate && globo.rescate.terminadoEn),
+  };
+}
+function descompletarAccion(accion) {
+  accion.estado = 'pendiente';
+  accion.completadaEn = null;
+  almacen.guardarAccion(accion);
+  recalcularTodo();
+}
+function quitarAccion(accion) {
+  estado.acciones = estado.acciones.filter((a) => a.id !== accion.id);
+  almacen.eliminarAccion(accion.id);
+  recalcularTodo();
+}
+function fijarMotivo(globoId, iniciadoEn, motivo) {
+  const globo = buscarGlobo(globoId);
+  if (globo && globo.rescate && globo.rescate.iniciadoEn === iniciadoEn) { globo.rescate.motivo = motivo; almacen.guardarGlobo(globo); }
+  const registro = estado.rescates.find((r) => r.id === globoId + '|' + iniciadoEn);
+  if (registro) { registro.motivo = motivo; almacen.guardarRescate(registro); }
+}
+// Soltar es una decisión, no un descuido: el globo se archiva con todo su historial.
+function soltarGlobo(globo) {
+  if (rescateActivo(globo)) registrarRescate(globo, globo.rescate, hoy(), false);
+  globo.rescate = null;
+  globo.estadoGlobo = 'soltado'; globo.soltadoEn = hoy();
+  almacen.guardarGlobo(globo);
+  recalcularTodo();
+}
+function recuperarGlobo(globo) {
+  const dia = hoy();
+  const padre = globo.padreId ? buscarGlobo(globo.padreId) : null;
+  if (globo.padreId && (!padre || padre.estadoGlobo !== 'activo')) globo.padreId = null;
+  globo.estadoGlobo = 'activo'; globo.soltadoEn = null;
+  // El tiempo que pasó archivado no cuenta: él y sus hijos retoman desde hoy, con gracia.
+  for (const g of [globo].concat(estado.globos.filter((h) => h.padreId === globo.id))) {
+    // Si vuelve el mismo día en que se soltó, la foto de ese amanecer sigue valiendo
+    // (así una tarea de hoy no cuenta dos veces). Si pasó tiempo, hoy es su nuevo punto de partida.
+    if (g.ultimoRecalculo !== dia) { g.alturaAmanecer = g.altura; g.rescateAmanecer = copiar(g.rescate); }
+    g.ultimoRecalculo = dia; g.graciaDesde = dia; g.participaba = true;
+    almacen.guardarGlobo(g);
+  }
+  recalcularTodo();
+}
+
+/* ---------------------------------------------------------------------------
+   6. SONIDO
+   Pitidos de arcade hechos con el navegador (no se carga ningún archivo).
+   Nunca suena nada parecido a una alarma: la app no reprocha.
+   --------------------------------------------------------------------------- */
+const sonido = {
+  contexto: null,
+  tocar(notas, onda, volumen) {
+    if (!estado.ajustes.sonido) return;
+    try {
+      const Clase = window.AudioContext || window.webkitAudioContext;
+      if (!Clase) return;
+      if (!this.contexto) this.contexto = new Clase();
+      const c = this.contexto;
+      if (c.state === 'suspended') c.resume();
+      let t = c.currentTime + 0.01;
+      for (const nota of notas) {
+        const frecuencia = nota[0], duracion = nota[1];
+        if (frecuencia > 0) {
+          const oscilador = c.createOscillator(), ganancia = c.createGain();
+          oscilador.type = onda || 'square';
+          oscilador.frequency.setValueAtTime(frecuencia, t);
+          if (nota[2]) oscilador.frequency.linearRampToValueAtTime(nota[2], t + duracion);   // deslizamiento
+          ganancia.gain.setValueAtTime(volumen || 0.045, t);
+          ganancia.gain.setValueAtTime(volumen || 0.045, t + duracion * 0.75);
+          ganancia.gain.linearRampToValueAtTime(0, t + duracion);
+          oscilador.connect(ganancia); ganancia.connect(c.destination);
+          oscilador.start(t); oscilador.stop(t + duracion + 0.03);
+        }
+        t += duracion;
+      }
+    } catch (error) { /* si el navegador no deja, la app sigue en silencio */ }
+  },
+  toque()     { this.tocar([[520, 0.04]]); },
+  abrir()     { this.tocar([[392, 0.05], [587, 0.07]]); },
+  cerrar()    { this.tocar([[587, 0.05], [392, 0.07]]); },
+  moneda()    { this.tocar([[988, 0.07], [1319, 0.24]]); },
+  inflar()    { this.tocar([[262, 0.09], [330, 0.09], [392, 0.09], [523, 0.09], [659, 0.2]]); },
+  paloma()    { this.tocar([[1200, 0.07, 1700], [0, 0.04], [1300, 0.07, 1800], [0, 0.04], [1500, 0.12, 2000]], 'triangle', 0.09); },
+  tramo()     { this.tocar([[880, 0.06], [660, 0.06], [988, 0.16]]); },
+  fanfarria() { this.tocar([[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.14], [784, 0.07], [1047, 0.32]]); },
+  soltar()    { this.tocar([[784, 0.16], [659, 0.16], [523, 0.16], [392, 0.34]], 'triangle', 0.09); },
+  telon()     { this.tocar([[196, 0.05], [262, 0.05], [330, 0.05], [392, 0.08]]); },
+  animo()     { this.tocar([[660, 0.05], [0, 0.03], [660, 0.05]], 'triangle', 0.07); },
+};
+
+/* ---------------------------------------------------------------------------
+   7. ESCENA
+   Se dibuja en un lienzo pequeño (píxeles "de juego") que el navegador amplía
+   sin suavizar. Por eso todo se ve en píxeles gordos y nítidos.
+   --------------------------------------------------------------------------- */
+const lienzo = $('lienzo');
+const ctx = lienzo.getContext('2d');
+const escena = {
+  escala: 2,            // cuántos píxeles de pantalla mide un píxel de juego
+  ancho: 0, alto: 0,    // tamaño en píxeles de juego
+  ySuelo: 0, xNino: 0, yNino: 0,
+  yMano: 0,             // altura en pantalla de un globo con h = 0
+  yTecho: 0,            // altura en pantalla de un globo con h = 1
+  dMax: 20,             // diámetro máximo de un globo
+  tiempo: 0,            // segundos desde que arrancó
+  fondo: null, estrellas: [],
+  vis: {},              // lo que se ve de cada globo: posición y altura animadas
+  textos: [], chispas: [], fantasmas: [],
+  padreAbierto: null,   // si se está mirando dentro de un racimo, su id
+  seleccion: null,      // globo señalado con el ratón o el teclado
+  animo: 'contento',
+  alturasPrevias: null, recienInflado: null,
+  cometa: null, proximoCometa: 14,
+};
+
+const NINO_ANCHO = 16, NINO_ALTO = 18;
+// S piel de las manos · T camiseta · H pelo · F cara · P pantalón · Z zapatos
+const NINO = [
+  'SS............SS',
+  'SS............SS',
+  '.TT...HHHH...TT.',
+  '.TT..HHHHHH..TT.',
+  '..TT.HFFFFH.TT..',
+  '..TT.FFFFFF.TT..',
+  '...TTFFFFFFTT...',
+  '...TTFFFFFFTT...',
+  '....TTFFFFTT....',
+  '....TTTTTTTT....',
+  '.....TTTTTT.....',
+  '.....TTTTTT.....',
+  '.....TTTTTT.....',
+  '.....PPPPPP.....',
+  '.....PPPPPP.....',
+  '.....PP..PP.....',
+  '.....PP..PP.....',
+  '....ZZZ..ZZZ....',
+];
+const COLORES_NINO = { S: '#FFC9A0', F: '#FFC9A0', T: '#3BD4FF', H: '#E0913A', P: '#5B8DFF', Z: '#F2F0FF' };
+
+// La paloma, en dos cuadros: alas arriba y alas abajo. W cuerpo · E ojo · O pico
+const PALOMA = [
+  ['...WW....', '..WWW....', '.WWWWWEO.', 'WWWWWWW..', '..WWWW...', '.........'],
+  ['.........', '.........', '.WWWWWEO.', 'WWWWWWW..', '..WWWW...', '...WW....'],
+];
+const COLORES_PALOMA = { W: '#F2F0FF', E: '#07071A', O: '#FF9A3B' };
+
+// Letras de 3×5 píxeles (cada letra son 15 casillas, de izquierda a derecha y de arriba abajo)
+const LETRAS = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+  F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+  K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '111101101101111',
+  P: '110101110100100', Q: '010101101111011', R: '110101110101101', S: '011100010001110', T: '111010010010010',
+  U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010',
+  Z: '111001010100111',
+  0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001',
+  5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+  '+': '000010111010000', '-': '000000111000000', '!': '010010010000010', '?': '110001010000010', '.': '000000000000010',
+};
+
+/* --- Colores --- */
+function aRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mezclaRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function aCss(rgb) { return 'rgb(' + Math.round(rgb[0]) + ',' + Math.round(rgb[1]) + ',' + Math.round(rgb[2]) + ')'; }
+
+/* --- Azar repetible (para que las estrellas no cambien de sitio) --- */
+function azarConSemilla(semilla) {
+  let a = semilla >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function faseDe(id) { let s = 0; for (let i = 0; i < id.length; i++) s = (s * 31 + id.charCodeAt(i)) % 6283; return s / 1000; }
+
+/* --- Tamaño del lienzo y fondo --- */
+function ajustarLienzo() {
+  const anchoPantalla = window.innerWidth, altoPantalla = window.innerHeight;
+  const e = limitar(Math.floor(Math.min(anchoPantalla / 150, altoPantalla / 190)), 2, 6);
+  escena.escala = e;
+  escena.ancho = Math.ceil(anchoPantalla / e);
+  escena.alto = Math.ceil(altoPantalla / e);
+  lienzo.width = escena.ancho; lienzo.height = escena.alto;
+  lienzo.style.width = escena.ancho * e + 'px';
+  lienzo.style.height = escena.alto * e + 'px';
+
+  escena.dMax = limitar(Math.round(Math.min(escena.ancho, escena.alto) / 8), 14, 22);
+  escena.ySuelo = escena.alto - Math.ceil(60 / e) - 5;
+  escena.yNino = escena.ySuelo - NINO_ALTO;
+  escena.xNino = Math.floor(escena.ancho / 2 - NINO_ANCHO / 2);
+  escena.yTecho = Math.ceil(58 / e) + 10;
+  const hueco = limitar(Math.round(escena.alto * 0.1), 14, 32);
+  escena.yMano = escena.yNino - hueco - Math.round(escena.dMax * 0.6);
+  prepararFondo();
+}
+
+function prepararFondo() {
+  const W = escena.ancho, H = escena.alto, ySuelo = escena.ySuelo;
+  const fondo = document.createElement('canvas');
+  fondo.width = W; fondo.height = H;
+  const c = fondo.getContext('2d');
+  const ESPACIO = '#07071A', MEDIO = '#0E0E2C', BAJO = '#171748';
+  const b1 = Math.round(ySuelo * 0.40), b2 = Math.round(ySuelo * 0.74);
+
+  // Tres bandas planas de cielo. Sin degradados: el paso entre bandas es un tramado de píxeles.
+  c.fillStyle = ESPACIO; c.fillRect(0, 0, W, b1);
+  c.fillStyle = MEDIO; c.fillRect(0, b1, W, b2 - b1);
+  c.fillStyle = BAJO; c.fillRect(0, b2, W, ySuelo - b2);
+  const tramar = (y, colorAbajo, colorArriba) => {
+    for (let x = 0; x < W; x++) {
+      if (x % 4 === 0) { c.fillStyle = colorAbajo; c.fillRect(x, y - 3, 1, 1); }
+      if (x % 2 === 0) { c.fillStyle = colorAbajo; c.fillRect(x, y - 1, 1, 1); }
+      if (x % 2 === 1) { c.fillStyle = colorArriba; c.fillRect(x, y, 1, 1); }
+      if (x % 4 === 2) { c.fillStyle = colorArriba; c.fillRect(x, y + 2, 1, 1); }
+    }
+  };
+  tramar(b1, MEDIO, ESPACIO);
+  tramar(b2, BAJO, MEDIO);
+
+  // El suelo: una franja de pocos píxeles
+  c.fillStyle = '#4DE08A'; c.fillRect(0, ySuelo, W, 1);
+  c.fillStyle = '#1F8F56'; c.fillRect(0, ySuelo + 1, W, 1);
+  c.fillStyle = '#0F4A30'; c.fillRect(0, ySuelo + 2, W, 3);
+  c.fillStyle = ESPACIO; c.fillRect(0, ySuelo + 5, W, H - ySuelo - 5);
+  const azar = azarConSemilla(7);
+  for (let x = 0; x < W; x++) {
+    if (azar() < 0.16) { c.fillStyle = '#4DE08A'; c.fillRect(x, ySuelo - 1, 1, 1); }      // briznas de pasto
+    if (azar() < 0.3) { c.fillStyle = '#1F8F56'; c.fillRect(x, ySuelo + 2 + (x % 2), 1, 1); }
+  }
+  escena.fondo = fondo;
+
+  // Estrellas: muchas arriba, casi ninguna abajo
+  const azarEstrellas = azarConSemilla(2026);
+  escena.estrellas = [];
+  const cuantas = Math.round((W * ySuelo) / 620);
+  for (let i = 0; i < cuantas; i++) {
+    const r = azarEstrellas();
+    escena.estrellas.push({
+      x: Math.floor(azarEstrellas() * W), y: Math.floor(r * r * ySuelo * 0.86),
+      fase: azarEstrellas() * 6.28, ritmo: 0.5 + azarEstrellas() * 1.6, brillante: azarEstrellas() < 0.14,
+    });
+  }
+}
+
+/* --- Dibujo básico --- */
+function dibujarSprite(c, filas, colores, x, y, espejo) {
+  for (let j = 0; j < filas.length; j++) {
+    const fila = filas[j];
+    for (let i = 0; i < fila.length; i++) {
+      const color = colores[fila[i]];
+      if (!color) continue;
+      c.fillStyle = color;
+      c.fillRect(x + (espejo ? fila.length - 1 - i : i), y + j, 1, 1);
+    }
+  }
+}
+function limpiarParaLetras(texto) {
+  return String(texto).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9+\-!?. ]/g, ' ');
+}
+function anchoTexto(texto) { return texto.length * 4 - 1; }
+function dibujarTexto(c, texto, x, y, color) {
+  c.fillStyle = color;
+  for (let i = 0; i < texto.length; i++) {
+    const mapa = LETRAS[texto[i]];
+    if (!mapa) continue;
+    for (let p = 0; p < 15; p++) if (mapa[p] === '1') c.fillRect(x + i * 4 + (p % 3), y + Math.floor(p / 3), 1, 1);
+  }
+}
+function dibujarLinea(c, x0, y0, x1, y1) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let error = dx - dy;
+  for (let guarda = 0; guarda < 2000; guarda++) {
+    c.fillRect(x0, y0, 1, 1);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * error;
+    if (e2 > -dy) { error -= dy; x0 += sx; }
+    if (e2 < dx) { error += dx; y0 += sy; }
+  }
+}
+// Hasta tres letras para reconocer un globo: "Familia" → FAM, "Salud mental" → SM
+function siglas(nombre) {
+  const palabras = limpiarParaLetras(nombre).replace(/[^A-Z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!palabras.length) return '';
+  if (palabras.length === 1) return palabras[0].slice(0, 3);
+  return palabras.slice(0, 3).map((p) => p[0]).join('');
+}
+
+/* --- El globo: un sprite generado y guardado para no repetir el trabajo --- */
+const cacheSprites = new Map();
+function altoDeGlobo(d) { return Math.round(d * 1.18); }
+function nudoDeGlobo(d) { return d >= 7 ? 2 : (d >= 5 ? 1 : 0); }
+function spriteGlobo(d, color, material, nivel) {
+  const clave = d + '|' + color + '|' + material + '|' + nivel;
+  if (cacheSprites.has(clave)) return cacheSprites.get(clave);
+  const alto = altoDeGlobo(d), nudo = nudoDeGlobo(d);
+  const lz = document.createElement('canvas');
+  lz.width = d; lz.height = alto + nudo;
+  const c = lz.getContext('2d');
+  const cielo = aRgb(COLOR_CIELO_MEZCLA), puro = aRgb(color);
+  const desvaido = (nivel / 10) * MEZCLA_MAXIMA;          // se mezcla con el cielo según la altura
+  const esVidrio = material === 'vidrio';
+  const base = aCss(mezclaRgb(esVidrio ? mezclaRgb(puro, cielo, 0.28) : puro, cielo, desvaido));
+  const sombra = aCss(mezclaRgb(mezclaRgb(puro, aRgb('#07071A'), esVidrio ? 0.5 : 0.34), cielo, desvaido));
+  const luz = aCss(mezclaRgb(mezclaRgb(puro, [255, 255, 255], 0.62), cielo, desvaido));
+  const rx = d / 2, ry = alto / 2;
+  const dentro = (x, y) => { const nx = (x + 0.5 - rx) / rx, ny = (y + 0.5 - ry) / ry; return nx * nx + ny * ny <= 1; };
+
+  for (let y = 0; y < alto; y++) {
+    for (let x = 0; x < d; x++) {
+      if (!dentro(x, y)) continue;
+      let pixel = base;
+      if (d >= 6) {   // sombra plana abajo a la derecha
+        const sx = (x + 0.5 - rx + d * 0.16) / rx, sy = (y + 0.5 - ry + alto * 0.14) / ry;
+        if (sx * sx + sy * sy > 1) pixel = sombra;
+      }
+      // el vidrio se reconoce por su borde claro
+      if (esVidrio && d >= 6 && (!dentro(x - 1, y) || !dentro(x + 1, y) || !dentro(x, y - 1) || !dentro(x, y + 1))) pixel = luz;
+      c.fillStyle = pixel; c.fillRect(x, y, 1, 1);
+    }
+  }
+  if (d >= 8) {       // una marca plana de luz (no es un brillo realista)
+    const bx = Math.round(d * 0.25), by = Math.round(alto * 0.22);
+    c.fillStyle = luz;
+    if (esVidrio) { c.fillRect(bx + 1, by, 1, 1); c.fillRect(bx, by + 1, 1, 1); if (d >= 12) c.fillRect(bx + 2, by + 3, 1, 1); }
+    else c.fillRect(bx, by, d >= 14 ? 2 : 1, d >= 14 ? 3 : 2);
+  }
+  const xc = Math.floor((d - 1) / 2), par = d % 2 === 0 ? 1 : 0;
+  c.fillStyle = sombra;
+  if (nudo >= 1) c.fillRect(xc, alto, 1 + par, 1);
+  if (nudo >= 2) c.fillRect(xc - 1, alto + 1, 3 + par, 1);
+
+  const sp = { lienzo: lz, alto: alto, nudo: nudo };
+  cacheSprites.set(clave, sp);
+  return sp;
+}
+function dibujarGlobo(c, cx, cy, d, color, material, h, texto) {
+  const sp = spriteGlobo(d, color, material, Math.round(limitar(h, 0, 1) * 10));
+  const x = Math.round(cx - d / 2), y = Math.round(cy - sp.alto / 2);
+  c.drawImage(sp.lienzo, x, y);
+  if (texto && d >= 6) {
+    const caben = Math.min(texto.length, Math.floor((d - 1) / 4));
+    if (caben > 0) {
+      const t = texto.slice(0, caben);
+      dibujarTexto(c, t, Math.round(cx - anchoTexto(t) / 2), Math.round(cy - 3), '#07071A');
+    }
+  }
+}
+
+/* --- El niño y sus cuatro caras --- */
+function dibujarNino(c, x, y, animo, t) {
+  dibujarSprite(c, NINO, COLORES_NINO, x, y, false);
+  const TINTA = '#07071A';
+  const px = (i, j, w, h, color) => { c.fillStyle = color || TINTA; c.fillRect(x + i, y + j, w || 1, h || 1); };
+  const parpadea = (t % 4.3) > 4.14;
+  // ojos
+  if (parpadea) { px(6, 6, 1, 1, '#C98F6B'); px(9, 6, 1, 1, '#C98F6B'); }
+  else if (animo === 'preocupado') { px(6, 5, 1, 2); px(9, 5, 1, 2); }   // ojos muy abiertos
+  else { px(6, 6); px(9, 6); }
+  // boca
+  if (animo === 'contento') { px(6, 7); px(9, 7); px(7, 8, 2, 1); }      // sonrisa
+  else if (animo === 'neutro') { px(7, 8, 2, 1); }                         // línea recta
+  else if (animo === 'preocupado') { px(7, 8); px(8, 7); }                 // boca torcida
+  else { px(7, 7, 2, 1); px(6, 8); px(9, 8); }                             // boca hacia abajo
+  // detalles
+  if (animo === 'preocupado') px(11, 4 + (Math.floor(t * 2) % 2), 1, 1, '#3BD4FF');   // gota de sudor
+  if (animo === 'triste') px(5, 7 + (Math.floor(t * 1.5) % 2), 1, 1, '#3BD4FF');      // lágrima
+}
+function pintarRetrato() {
+  const lz = $('retrato'), c = lz.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#171748'; c.fillRect(0, 0, 8, 8);
+  c.setTransform(1, 0, 0, 1, -4, -2);
+  dibujarNino(c, 0, 0, escena.animo, 0.5);
+  lz.setAttribute('aria-label', 'Ánimo del niño: ' + escena.animo);
+}
+
+/* --- Qué globos se ven ahora --- */
+function globosVisibles() {
+  if (escena.padreAbierto) {
+    const padre = buscarGlobo(escena.padreAbierto);
+    if (padre && estaEnEscena(padre) && esPadre(padre)) {
+      const lista = hijosActivos(padre).map((g) => ({ globo: g, altura: g.altura, esRacimo: false, esPropio: false }));
+      if (tieneTareasPropias(padre)) lista.unshift({ globo: padre, altura: padre.altura, esRacimo: false, esPropio: true });
+      return lista;
+    }
+    escena.padreAbierto = null;
+  }
+  return estado.globos.filter((g) => g.estadoGlobo === 'activo' && !g.padreId)
+    .map((g) => ({ globo: g, altura: alturaDe(g), esRacimo: esPadre(g), esPropio: false }));
+}
+function claveDe(item) { return (item.esPropio ? 'propio:' : '') + item.globo.id; }
+// Con qué clave se ve un globo en la pantalla actual (un hijo, desde fuera, se ve como parte del racimo)
+function claveVisibleDe(globo) {
+  if (escena.padreAbierto) {
+    if (globo.id === escena.padreAbierto) return 'propio:' + globo.id;
+    return globo.padreId === escena.padreAbierto ? globo.id : null;
+  }
+  return globo.padreId || globo.id;
+}
+function rescateActivoDe(item) {
+  if (!item.esRacimo) return rescateActivo(item.globo);
+  return hijosActivos(item.globo).some(rescateActivo) || (tieneTareasPropias(item.globo) && rescateActivo(item.globo));
+}
+function yDeAltura(v, h) { return v.yBase - h * (v.yBase - escena.yTecho); }
+
+/* --- Efectos --- */
+function textoFlotante(texto, x, y, color) {
+  escena.textos.push({ texto: limpiarParaLetras(texto), x: x, y: y, color: color || '#FFD23B', t0: escena.tiempo });
+}
+function lanzarChispas(x, y) {
+  for (let i = 0; i < 26; i++) {
+    const angulo = (i / 26) * 6.283, fuerza = 18 + (i % 5) * 7;
+    escena.chispas.push({ x: x, y: y, vx: Math.cos(angulo) * fuerza, vy: Math.sin(angulo) * fuerza - 14, color: PALETA_GLOBOS[i % PALETA_GLOBOS.length], t0: escena.tiempo });
+  }
+}
+function celebrar(v) {
+  v.celebrar = false;
+  textoFlotante('EN LA MANO!', v.geo.cx, v.geo.cy - v.geo.alto / 2 - 10, '#FFD23B');
+  lanzarChispas(v.geo.cx, v.geo.cy);
+  sonido.fanfarria();
+}
+
+/* --- Un paso de animación: dónde está cada cosa --- */
+function actualizarEscena(dt) {
+  const t = escena.tiempo, W = escena.ancho;
+  const lista = globosVisibles();
+  const n = lista.length;
+
+  // Cada globo tiene su carril. Con muchos globos los carriles se estrechan y el
+  // tamaño base baja, de modo que todos caben a la vez sin scroll y sin solaparse.
+  const carril = n ? Math.min((W - 8) / n, escena.dMax * 1.8) : 0;
+  const d0 = Math.max(4, Math.min(escena.dMax, Math.floor(carril) - 2));
+  const xInicio = W / 2 - (carril * n) / 2 + carril / 2;
+  const vivos = {};
+
+  lista.forEach((item, i) => {
+    const clave = claveDe(item), g = item.globo;
+    vivos[clave] = true;
+    const xDestino = xInicio + i * carril;
+    let v = escena.vis[clave];
+    if (!v) {
+      const previa = escena.alturasPrevias ? escena.alturasPrevias[clave] : undefined;
+      v = escena.vis[clave] = {
+        clave: clave, h: previa !== undefined ? previa : item.altura, x: xDestino, fase: faseDe(g.id),
+        nacio: t, inflando: escena.recienInflado === g.id, paloma: null, congeladoHasta: 0, celebrar: false, brinco: -9,
+      };
+      if (v.inflando) escena.recienInflado = null;
+    }
+    v.item = item; v.carril = carril;
+
+    // Posición horizontal: se desliza hacia su carril
+    v.x += (xDestino - v.x) * Math.min(1, dt * 5);
+    if (Math.abs(xDestino - v.x) < 0.3) v.x = xDestino;
+
+    // Altura visible: persigue despacio a la altura real (así se VE subir y bajar)
+    if (t >= v.congeladoHasta) {
+      const diferencia = item.altura - v.h;
+      const paso = Math.max(0.05, Math.abs(diferencia) * 1.4) * dt;
+      v.h = Math.abs(diferencia) <= paso ? item.altura : v.h + Math.sign(diferencia) * paso;
+    }
+
+    // Tamaño: del 100 % en la mano al 40 % arriba, modulado por el peso
+    let d = Math.max(3, Math.round(d0 * (0.76 + 0.06 * (g.peso - 1)) * (1 - 0.6 * v.h)));
+    if (v.inflando) {
+      const etapa = Math.floor((t - v.nacio) / 0.2);
+      if (etapa >= 4) v.inflando = false; else d = Math.max(3, Math.round(d * [0.3, 0.5, 0.7, 0.9][etapa]));
+    }
+    // Posición vertical: directamente la altura. Los que están en la mano forman un arco suave.
+    const lado = (v.x - W / 2) / (W / 2);
+    v.yBase = escena.yMano + Math.round(6 * lado * lado);
+    const flotaX = carril - d >= 4 ? Math.round(Math.sin(t * 0.7 + v.fase)) : 0;          // flotación lenta e individual
+    let flotaY = Math.round(Math.sin(t * 0.5 + v.fase * 1.7) * 1.5);
+    const desdeBrinco = t - v.brinco;
+    if (desdeBrinco < 0.45) flotaY -= [4, 5, 3, 1][Math.min(3, Math.floor(desdeBrinco / 0.12))];
+    const alto = altoDeGlobo(d), nudo = nudoDeGlobo(d);
+    const cx = Math.round(v.x) + flotaX;
+    const cy = Math.round(yDeAltura(v, v.h)) + flotaY;
+    const enMano = v.h < 0.012 && item.altura < 0.012;
+    v.geo = {
+      cx: cx, cy: cy, d: d, alto: alto, enMano: enMano,
+      xNudo: Math.round(cx - d / 2) + Math.floor((d - 1) / 2),
+      yNudo: Math.round(cy - alto / 2) + alto + nudo,
+      cuerda: Math.max(3, Math.round(d * 0.55)),
+    };
+
+    // La paloma de este globo
+    const activo = rescateActivoDe(item);
+    if (v.paloma) {
+      if (v.paloma.estado === 'saliendo' && t - v.paloma.t0 >= 1.3) v.paloma.estado = 'junto';
+      if (v.paloma.estado === 'junto' && !activo && v.h === item.altura && t >= v.congeladoHasta) {
+        v.paloma = { estado: 'yendose', t0: t, x: v.geo.xNudo, y: v.geo.yNudo + v.geo.cuerda };
+        if (v.celebrar) celebrar(v);
+      }
+      if (v.paloma && v.paloma.estado === 'yendose' && t - v.paloma.t0 > 1.8) v.paloma = null;
+    } else if (activo) {
+      v.paloma = { estado: 'junto', t0: t };
+    }
+  });
+  for (const clave in escena.vis) if (!vivos[clave]) delete escena.vis[clave];
+  if (escena.seleccion && !escena.vis[escena.seleccion]) escena.seleccion = null;
+  escena.alturasPrevias = null;
+
+  // Efectos que caducan
+  escena.textos = escena.textos.filter((x) => t - x.t0 < 1.9);
+  escena.chispas = escena.chispas.filter((x) => t - x.t0 < 1.1);
+  escena.fantasmas = escena.fantasmas.filter((x) => t - x.t0 < 3);
+  if (!escena.cometa && t > escena.proximoCometa) {
+    escena.cometa = { x: Math.random() * W * 0.7, y: 2 + Math.random() * escena.ySuelo * 0.2, t0: t };
+    escena.proximoCometa = t + 25 + Math.random() * 45;
+  }
+  if (escena.cometa && t - escena.cometa.t0 > 1.4) escena.cometa = null;
+}
+
+/* --- Un cuadro: dibujar todo --- */
+function dibujarEscena() {
+  const c = ctx, t = escena.tiempo, W = escena.ancho;
+  c.drawImage(escena.fondo, 0, 0);
+
+  // Estrellas que titilan
+  for (const s of escena.estrellas) {
+    const encendida = Math.sin(t * s.ritmo + s.fase) > -0.3;
+    c.fillStyle = s.brillante ? (encendida ? '#F2F0FF' : '#9A9AC8') : (encendida ? '#6E6EA8' : '#34346A');
+    c.fillRect(s.x, s.y, 1, 1);
+    if (s.brillante && Math.sin(t * s.ritmo * 0.6 + s.fase) > 0.8) {
+      c.fillStyle = '#6E6EA8';
+      c.fillRect(s.x - 1, s.y, 1, 1); c.fillRect(s.x + 1, s.y, 1, 1); c.fillRect(s.x, s.y - 1, 1, 1); c.fillRect(s.x, s.y + 1, 1, 1);
+    }
+  }
+  if (escena.cometa) {
+    const u = t - escena.cometa.t0, x = Math.round(escena.cometa.x + u * 70), y = Math.round(escena.cometa.y + u * 26);
+    c.fillStyle = '#F2F0FF'; c.fillRect(x, y, 1, 1);
+    c.fillStyle = '#9A9AC8'; c.fillRect(x - 2, y - 1, 2, 1);
+    c.fillStyle = '#34346A'; c.fillRect(x - 5, y - 2, 3, 1);
+  }
+
+  const items = Object.keys(escena.vis).map((k) => escena.vis[k]).filter((v) => v.geo);
+  items.sort((a, b) => b.h - a.h);   // los lejanos primero, los cercanos encima
+
+  // El niño: da un saltito cuando está contento
+  const salto = escena.animo === 'contento' && (t % 1.6) < 0.16 ? 1 : 0;
+  const yNino = escena.yNino - salto;
+  const manoIzq = { x: escena.xNino + 1, y: yNino }, manoDer = { x: escena.xNino + 14, y: yNino };
+
+  // Demostración de la pantalla de título: una paloma cruza con un globo
+  if (!items.length && !escena.padreAbierto) {
+    const ciclo = t % 11;
+    if (ciclo < 6.5) {
+      const x = Math.round(-14 + (ciclo / 6.5) * (W + 28)), y = Math.round(escena.yMano - 22 + Math.sin(ciclo * 2.2) * 5);
+      const color = PALETA_GLOBOS[Math.floor(t / 11) % PALETA_GLOBOS.length];
+      c.fillStyle = '#8A8AC0'; dibujarLinea(c, x - 9, y - 6, x - 2, y + 2);
+      dibujarGlobo(c, x - 9, y - 12, 9, color, 'caucho', 0, '');
+      dibujarSprite(c, PALOMA[Math.floor(t * 8) % 2], COLORES_PALOMA, x - 4, y - 1, false);
+    }
+  }
+
+  // Rastro del rescate: un punto por cada día que falta. La paloma se los va "comiendo".
+  for (const v of items) {
+    const g = v.item.globo;
+    if (v.item.esRacimo || !rescateActivo(g)) continue;
+    const faltan = Math.max(0, g.rescate.diasRequeridos - g.rescate.diasCumplidos.length);
+    const bajoElGlobo = v.geo.yNudo - v.geo.cy + v.geo.cuerda + 4;
+    for (let k = v.h > v.item.altura + 0.01 ? 0 : 1; k <= faltan; k++) {
+      const alturaPunto = faltan ? v.item.altura * (faltan - k) / faltan : 0;
+      const y = Math.round(yDeAltura(v, alturaPunto)) + bajoElGlobo;
+      if (k === faltan) {   // el último punto, el de la mano, es grande y parpadea
+        if (Math.floor(t * 3) % 2 === 0) { c.fillStyle = '#FFD23B'; c.fillRect(v.geo.cx - 1, y - 1, 3, 3); }
+      } else { c.fillStyle = '#FFE9A8'; c.fillRect(v.geo.cx, y, 1, 1); c.fillRect(v.geo.cx - 1, y, 1, 1); c.fillRect(v.geo.cx, y - 1, 1, 1); c.fillRect(v.geo.cx - 1, y - 1, 1, 1); }
+    }
+  }
+
+  // Cuerdas: las de los globos en la mano llegan al niño; las de los elevados cuelgan sueltas
+  c.fillStyle = '#8A8AC0';
+  for (const v of items) {
+    const geo = v.geo;
+    if (geo.enMano) {
+      const mano = geo.cx < W / 2 ? manoIzq : manoDer;
+      dibujarLinea(c, geo.xNudo, geo.yNudo, mano.x, mano.y);
+    } else {
+      const corre = Math.floor(t * 1.5 + v.fase);
+      for (let i = 0; i < geo.cuerda; i++) c.fillRect(geo.xNudo + [0, 0, 1, 1, 0, 0, -1, -1][(i + corre) % 8], geo.yNudo + i, 1, 1);
+    }
+  }
+
+  // Globos
+  for (const v of items) {
+    const geo = v.geo, item = v.item, g = item.globo;
+    if (item.esRacimo) {
+      // Racimo: los hijos asoman por detrás y el globo del padre va al frente
+      const hijos = hijosActivos(g).slice(0, 3);
+      const dHijo = Math.max(3, Math.round(geo.d * 0.55));
+      const sitios = [[0, -0.74], [-0.22, -0.44], [0.22, -0.44]];
+      const orden = hijos.length === 1 ? [0] : (hijos.length === 2 ? [1, 2] : [0, 1, 2]);
+      hijos.forEach((hijo, i) => {
+        const s = sitios[orden[i]];
+        dibujarGlobo(c, geo.cx + s[0] * geo.d, geo.cy + s[1] * geo.d, dHijo, hijo.color, hijo.material, Math.max(v.h, hijo.altura), '');
+      });
+      dibujarGlobo(c, geo.cx, geo.cy, Math.max(3, Math.round(geo.d * 0.82)), g.color, g.material, v.h, siglas(g.nombre));
+    } else {
+      dibujarGlobo(c, geo.cx, geo.cy, geo.d, g.color, g.material, v.h, siglas(g.nombre));
+    }
+  }
+
+  // Globos que se sueltan a propósito: se van hacia arriba
+  for (const f of escena.fantasmas) {
+    const u = t - f.t0;
+    dibujarGlobo(c, f.x + Math.round(Math.sin(u * 3) * 2), f.y - u * u * 46 - u * 14, f.d, f.color, f.material, Math.min(1, u * 0.5), '');
+  }
+
+  dibujarNino(c, escena.xNino, yNino, escena.animo, t);
+
+  // Palomas
+  for (const v of items) {
+    if (!v.paloma) continue;
+    const ancla = { x: v.geo.xNudo, y: v.geo.yNudo + v.geo.cuerda };
+    let x = ancla.x, y = ancla.y, espejo = false, aleteo = Math.floor(t * 4) % 2;
+    if (v.paloma.estado === 'saliendo') {
+      const u = limitar((t - v.paloma.t0) / 1.3, 0, 1), e = u * u * (3 - 2 * u);
+      const origen = ancla.x < W / 2 ? manoIzq : manoDer;
+      const control = { x: (origen.x + ancla.x) / 2 + (ancla.x < origen.x ? -14 : 14), y: Math.min(origen.y, ancla.y) - 12 };
+      x = (1 - e) * (1 - e) * origen.x + 2 * (1 - e) * e * control.x + e * e * ancla.x;
+      y = (1 - e) * (1 - e) * origen.y + 2 * (1 - e) * e * control.y + e * e * ancla.y;
+      espejo = ancla.x < origen.x; aleteo = Math.floor(t * 9) % 2;
+    } else if (v.paloma.estado === 'yendose') {
+      const u = (t - v.paloma.t0) / 1.8;
+      x = v.paloma.x + u * (W - v.paloma.x + 16); y = v.paloma.y - u * 46 - Math.sin(u * 3.14) * 10;
+      aleteo = Math.floor(t * 9) % 2;
+    }
+    dibujarSprite(c, PALOMA[aleteo], COLORES_PALOMA, Math.round(x) - 4, Math.round(y) - 1, espejo);
+  }
+
+  // Chispas de celebración
+  for (const p of escena.chispas) {
+    const u = t - p.t0;
+    c.fillStyle = p.color;
+    c.fillRect(Math.round(p.x + p.vx * u), Math.round(p.y + p.vy * u + 60 * u * u), 1, 1);
+  }
+
+  // Textos que suben, como los puntos de un arcade
+  for (const x of escena.textos) {
+    const u = t - x.t0;
+    if (u > 1.4 && Math.floor(u * 12) % 2) continue;   // parpadea antes de irse
+    const ancho = anchoTexto(x.texto);
+    const tx = limitar(Math.round(x.x - ancho / 2), 2, W - ancho - 2), ty = Math.max(escena.yTecho - 6, Math.round(x.y - u * 7));
+    c.fillStyle = '#07071A'; c.fillRect(tx - 2, ty - 2, ancho + 4, 9);
+    dibujarTexto(c, x.texto, tx, ty, x.color);
+  }
+
+  // Cursor de selección y etiqueta con el nombre
+  const etiqueta = $('etiqueta');
+  const sel = escena.seleccion ? escena.vis[escena.seleccion] : null;
+  if (sel && sel.geo) {
+    const geo = sel.geo;
+    const arriba = sel.item.esRacimo ? Math.round(geo.d * 1.05) : 0;
+    const x0 = Math.round(geo.cx - geo.d / 2) - 2, y0 = Math.round(geo.cy - geo.alto / 2) - 2 - arriba;
+    const x1 = x0 + geo.d + 3, y1 = y0 + geo.alto + 5 + arriba;
+    if (Math.floor(t * 3) % 2 === 0) {
+      c.fillStyle = '#FFD23B';
+      for (const p of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+        c.fillRect(p[0], p[1], 1, 1); c.fillRect(p[0] + p[2], p[1], 1, 1); c.fillRect(p[0], p[1] + p[3], 1, 1);
+      }
+    }
+    const g = sel.item.globo;
+    etiqueta.textContent = g.nombre + (sel.item.esPropio ? ' (propias)' : '') + ' · ' + sel.item.altura.toFixed(2);
+    etiqueta.style.left = limitar(geo.cx * escena.escala, 60, window.innerWidth - 60) + 'px';
+    etiqueta.style.top = (y0 - 3) * escena.escala + 'px';
+    etiqueta.style.display = 'block';
+  } else if (etiqueta.style.display !== 'none') {
+    etiqueta.style.display = 'none';
+  }
+}
+
+/* --- El bucle: 20 cuadros por segundo, a propósito, para que se sienta retro --- */
+let ultimoCuadro = 0;
+function ciclo(ms) {
+  requestAnimationFrame(ciclo);
+  if (ms - ultimoCuadro < 48) return;
+  const dt = Math.min(0.1, (ms - ultimoCuadro) / 1000);
+  ultimoCuadro = ms;
+  escena.tiempo += dt;
+  actualizarEscena(dt);
+  dibujarEscena();
+}
+
+/* --- Qué globo hay bajo el dedo o el ratón --- */
+function globoEn(xPantalla, yPantalla) {
+  const x = xPantalla / escena.escala, y = yPantalla / escena.escala;
+  const minimo = 22 / escena.escala;   // un dedo necesita un blanco de al menos ~44 px
+  let mejor = null, mejorDistancia = Infinity;
+  for (const clave in escena.vis) {
+    const v = escena.vis[clave];
+    if (!v.geo) continue;
+    const arriba = v.item.esRacimo ? v.geo.d : 0;
+    const alcanceX = Math.max(v.geo.d / 2 + 2, Math.min(minimo, v.carril / 2));
+    const alcanceY = Math.max(v.geo.alto / 2 + 3, minimo);
+    const dx = Math.abs(x - v.geo.cx);
+    const dy = y < v.geo.cy ? Math.max(0, v.geo.cy - y - arriba) : y - v.geo.cy;
+    if (dx > alcanceX || dy > alcanceY) continue;
+    const distancia = dx * dx + dy * dy;
+    if (distancia < mejorDistancia) { mejor = v; mejorDistancia = distancia; }
+  }
+  return mejor;
+}
+
+/* ---------------------------------------------------------------------------
+   8. INTERFAZ
+   Los paneles se escriben como texto HTML y se vuelven a pintar completos
+   cada vez que algo cambia. Los botones llevan un atributo data-accion que
+   dice qué función de la lista "acciones" hay que llamar.
+   --------------------------------------------------------------------------- */
+const ventana = $('ventana');
+let vista = null;              // qué panel está abierto: { tipo, id, ... } o null
+let motivoPendiente = null;    // rescate por el que se está preguntando el motivo
+let temporizadorAviso = null;
+let arrancado = false;
+
+function avisar(texto, ms) {
+  const caja = $('aviso');
+  caja.textContent = texto;
+  caja.classList.add('visible');
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => caja.classList.remove('visible'), ms || 3400);
+}
+function entero(valor, minimo, maximo, porDefecto) {
+  const n = Math.round(Number(valor));
+  return isFinite(n) ? limitar(n, minimo, maximo) : porDefecto;
+}
+function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+function zonaDeAltura(h) {
+  if (h < 0.005) return 'EN LA MANO';
+  if (h < 0.25) return 'CERCA';
+  if (h < 0.5) return 'SE ALEJA';
+  if (h < 0.75) return 'ALTO';
+  if (h < 0.92) return 'MUY ALTO';
+  return 'CASI EN EL ESPACIO';
+}
+
+/* --- Marcador y barra --- */
+function pintarMarcador() {
+  const lista = globosVisibles();
+  const enMano = lista.filter((item) => item.altura < 0.005).length;
+  $('m-mano').textContent = dosCifras(enMano) + '/' + dosCifras(lista.length);
+  $('m-palomas').textContent = dosCifras(estado.globos.filter((g) => estaEnEscena(g) && rescateActivo(g)).length);
+  const padre = escena.padreAbierto ? buscarGlobo(escena.padreAbierto) : null;
+  $('m-rotulo').textContent = padre ? 'RACIMO' : 'HOY';
+  $('m-fecha').textContent = padre ? padre.nombre.toUpperCase() : fechaCorta(hoy());
+  pintarRetrato();
+  lienzo.setAttribute('aria-label', 'Un niño ' + escena.animo + ' sostiene globos: ' + enMano + ' de ' + lista.length + ' en la mano');
+}
+function pintarBarra() {
+  const hayActivos = estado.globos.some((g) => g.estadoGlobo === 'activo');
+  const soltados = estado.globos.filter((g) => g.estadoGlobo === 'soltado').length;
+  if (escena.padreAbierto) {
+    $('barra').innerHTML = '<button class="boton izq" data-accion="volver">&lt; VOLVER</button>' +
+      '<button class="boton principal" data-accion="nuevo">+ GLOBO</button>' +
+      '<button class="boton der" data-accion="abrir-padre">RACIMO</button>';
+  } else {
+    $('barra').innerHTML = (soltados ? '<button class="boton suave izq" data-accion="archivo">ARCHIVO ' + soltados + '</button>' : '<span></span>') +
+      '<button class="boton principal' + (hayActivos ? '' : ' invita') + '" data-accion="nuevo">+ NUEVO GLOBO</button>' +
+      '<button class="boton suave der" data-accion="sonido">SONIDO ' + (estado.ajustes.sonido ? 'SÍ' : 'NO') + '</button>';
+  }
+}
+// Vuelve a pintar todo lo que depende de los datos
+function refrescar() {
+  const animoNuevo = animoDelNino();
+  if (animoNuevo !== escena.animo) {
+    escena.animo = animoNuevo;
+    const retrato = $('retrato');
+    retrato.classList.remove('cambio'); void retrato.offsetWidth; retrato.classList.add('cambio');
+    if (arrancado) sonido.animo();
+  }
+  pintarMarcador();
+  pintarBarra();
+  $('titulo').classList.toggle('oculto', estado.globos.some((g) => g.estadoGlobo === 'activo'));
+  if (vista) pintarVentana();
+}
+
+/* --- Ventana --- */
+function abrirVentana(nuevaVista) {
+  vista = nuevaVista;
+  pintarVentana(true);
+  ventana.classList.add('abierta');
+  sonido.abrir();
+}
+function cerrarVentana(enSilencio) {
+  if (!vista) return;
+  vista = null;
+  ventana.classList.remove('abierta');
+  if (!enSilencio) sonido.cerrar();
+}
+function pintarVentana(desdeArriba) {
+  if (!vista) return;
+  const cuerpo = ventana.querySelector('.v-cuerpo');
+  const desplazamiento = cuerpo && !desdeArriba ? cuerpo.scrollTop : 0;
+  const globo = vista.tipo === 'globo' ? buscarGlobo(vista.id) : null;
+  const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', confirmar: '#FFD23B' };
+  ventana.style.setProperty('--acento', globo ? globo.color : (acentos[vista.tipo] || '#3BD4FF'));
+  ventana.innerHTML = PLANTILLAS[vista.tipo](vista);
+  const nuevoCuerpo = ventana.querySelector('.v-cuerpo');
+  if (nuevoCuerpo) nuevoCuerpo.scrollTop = desplazamiento;
+  ventana.querySelectorAll('canvas.icono-globo').forEach((lz) => {
+    const c = lz.getContext('2d');
+    c.clearRect(0, 0, lz.width, lz.height);
+    c.drawImage(spriteGlobo(14, lz.dataset.color, lz.dataset.material, 0).lienzo, 0, 0);
+  });
+}
+function cabeza(tituloHtml, iconoHtml) {
+  return '<div class="v-cabeza">' + (iconoHtml || '') + '<h2>' + tituloHtml + '</h2>' +
+    '<button class="boton cerrar" data-accion="cerrar" aria-label="Cerrar">X</button></div>';
+}
+function htmlMedidor(h) {
+  const encendidos = h > 0.005 ? Math.max(1, Math.round(h * 20)) : 0;
+  let html = '';
+  for (let i = 0; i < 20; i++) html += i < encendidos ? '<i class="on"></i>' : '<i></i>';
+  return html;
+}
+
+/* --- 6.2 El globo abierto. El orden importa: primero las tareas. --- */
+function formNuevaTarea(g) {
+  return '<form class="nueva-tarea" data-form="nueva-tarea" data-id="' + g.id + '">' +
+    '<input type="text" name="titulo" placeholder="Nueva tarea…" maxlength="140" autocomplete="off" enterkeyhint="done" aria-label="Nueva tarea">' +
+    '<button class="boton" aria-label="Añadir tarea">+</button></form>';
+}
+function ordenDeTareas(a, b) {
+  if (a.vence && b.vence && a.vence !== b.vence) return a.vence < b.vence ? -1 : 1;
+  if (a.vence && !b.vence) return -1;
+  if (!a.vence && b.vence) return 1;
+  return (a.creadaEn || '') < (b.creadaEn || '') ? -1 : 1;
+}
+function htmlTarea(a, v) {
+  if (v.tareaAbierta === a.id) {
+    return '<form class="tarea-editor" data-form="tarea" data-id="' + a.id + '">' +
+      '<input type="text" name="titulo" value="' + escapar(a.titulo) + '" maxlength="140" required aria-label="Título">' +
+      '<textarea name="nota" rows="2" placeholder="Nota (opcional)" aria-label="Nota">' + escapar(a.nota || '') + '</textarea>' +
+      '<label class="en-linea">PARA EL <input type="date" name="vence" value="' + (a.vence || '') + '"></label>' +
+      '<div class="botones" style="margin-top:2px"><button class="boton principal">GUARDAR</button>' +
+      '<button type="button" class="boton" data-accion="quitar-tarea" data-id="' + a.id + '">QUITAR</button>' +
+      '<button type="button" class="boton suave" data-accion="abrir-tarea" data-id="">CANCELAR</button></div></form>';
+  }
+  const vence = a.vence ? '<span class="t-vence">' + (numeroDeDia(a.vence) < numeroDeDia(hoy()) ? 'ERA ' : '') + fechaCorta(a.vence) + '</span>' : '<span></span>';
+  return '<div class="tarea"><button class="casilla" data-accion="marcar" data-id="' + a.id + '" aria-label="Completar: ' + escapar(a.titulo) + '"></button>' +
+    '<div class="t-titulo" data-accion="abrir-tarea" data-id="' + a.id + '">' + escapar(a.titulo) +
+    (a.nota ? '<span class="t-nota">' + escapar(a.nota) + '</span>' : '') + '</div>' + vence + '</div>';
+}
+function bloqueTareas(g, v, titulo) {
+  const dia = hoy();
+  const pendientes = accionesDe(g).filter((a) => a.estado === 'pendiente').sort(ordenDeTareas);
+  const hechasHoy = accionesDe(g).filter((a) => a.estado === 'completada' && diaDeAccion(a) === dia);
+  let html = '<div class="bloque"><h3>' + titulo + '</h3>';
+  if (!pendientes.length && !hechasHoy.length) html += '<p class="dato tenue">Sin tareas pendientes. Escribe una abajo.</p>';
+  for (const a of pendientes) html += htmlTarea(a, v);
+  for (const a of hechasHoy) {
+    html += '<div class="tarea hecha"><button class="casilla hecha" data-accion="desmarcar" data-id="' + a.id + '" aria-label="Desmarcar: ' + escapar(a.titulo) + '"></button>' +
+      '<div class="t-titulo">' + escapar(a.titulo) + '</div><span class="t-vence">HOY</span></div>';
+  }
+  return html + formNuevaTarea(g) + '</div>';
+}
+function filasRacimo(g) {
+  const total = alturaDe(g);
+  return arrastres(g).map((c) => {
+    const ancho = total > 0.001 ? Math.round(limitar(c.arrastre / total, 0, 1) * 100) : 0;
+    const atributos = c.esPropio ? 'disabled' : 'data-accion="abrir-globo" data-id="' + c.globo.id + '"';
+    return '<button class="fila-hijo" ' + atributos + '><i class="punto" style="background:' + c.globo.color + '"></i>' +
+      '<span class="nombre">' + escapar(c.esPropio ? 'Tareas propias' : c.globo.nombre) + '</span>' +
+      '<span class="dato">' + c.altura.toFixed(2) + '</span>' +
+      '<span class="arrastre"><i style="width:' + ancho + '%"></i></span></button>';
+  }).join('');
+}
+function bloqueRacimo(g, propias) {
+  let html = '<div class="bloque"><h3>RACIMO: QUIÉN TIRA HACIA ARRIBA</h3><div id="vivo-hijos">' + filasRacimo(g) + '</div>' +
+    '<p class="dato tenue">La barra rosa es cuánto arrastra cada uno al racimo.</p>';
+  if (g.estadoGlobo === 'activo') {
+    html += '<span class="rotulo-campo" style="margin-top:16px">¿Se compensan entre sí?</span>' +
+      '<input type="range" min="0" max="100" step="1" value="' + g.compensacion + '" data-deslizador="compensacion" data-id="' + g.id + '" aria-label="¿Se compensan entre sí?">' +
+      '<div class="extremos"><span>NADA</span><span>TOTALMENTE</span></div>' +
+      '<p class="dato" id="vivo-frase">' + fraseCompensacion(g.compensacion) + '</p>';
+    if (!propias) {
+      html += '<details><summary>Añadir tareas propias</summary><p class="dato tenue">Opcional. Si este globo tiene tareas suyas, cuenta como un hijo más.</p>' + formNuevaTarea(g) + '</details>';
+    }
+  }
+  return html + '</div>';
+}
+function bloqueEstado(g) {
+  const h = alturaDe(g), padre = esPadre(g), dia = hoy();
+  let html = '<div class="bloque"><h3>ESTADO</h3>' +
+    '<div class="altura"><span class="dato grande" id="vivo-altura">' + h.toFixed(2) + '</span><span class="dato tenue" id="vivo-zona">' + zonaDeAltura(h) + '</span></div>' +
+    '<div class="medidor" id="vivo-medidor" style="--c:' + g.color + '">' + htmlMedidor(h) + '</div>' +
+    '<div class="extremos"><span>MANO</span><span>ESPACIO</span></div>';
+  if (padre) html += '<p class="dato tenue">Su altura sale de sus globos hijos. Se baja atendiéndolos a ellos.</p>';
+  if (!padre || tieneTareasPropias(g)) {
+    const llevo = contarAcciones(g, sumarDias(dia, 1 - g.periodicidadX), dia);
+    const alDia = llevo >= g.periodicidadN;
+    html += '<p class="dato">Ritmo: ' + plural(g.periodicidadN, 'acción', 'acciones') + ' cada ' + plural(g.periodicidadX, 'día', 'días') + '.<br>' +
+      (alDia ? '<span class="c-verde">Al día.</span>' : '<span class="tenue">Llevas ' + llevo + ' de ' + g.periodicidadN + ' en esta ventana.');
+    if (!alDia && g.estadoGlobo === 'activo') {
+      if (enGracia(g, sumarDias(dia, 1))) html += ' Recién inflado: no sube antes del ' + fechaCorta(sumarDias(g.graciaDesde || g.creadoEn, g.periodicidadX + 1)) + '.';
+      else html += ' Sin eso, mañana sube un poco.';
+    }
+    html += (alDia ? '' : '</span>') + '</p>';
+
+    const r = g.rescate;
+    if (r && r.terminadoEn) {
+      html += '<p class="dato c-amarillo">La paloma lo trajo de vuelta hoy.</p>';
+    } else if (r) {
+      const hechos = r.diasCumplidos.length, faltan = Math.max(0, r.diasRequeridos - hechos);
+      html += '<p class="dato c-amarillo">Paloma en camino: ' + hechos + ' de ' + plural(r.diasRequeridos, 'día', 'días') + '.</p>' +
+        '<div class="perdigones">' + '<i class="comido"></i>'.repeat(hechos) + '<i></i>'.repeat(faltan) + '</div>' +
+        '<p class="dato tenue">' + (r.diasCumplidos.includes(dia)
+          ? 'Hoy ya contó. La paloma avanza un tramo por día, no por tarea.'
+          : 'Hoy todavía no cuenta: completa una tarea y baja un tramo.') + '</p>';
+    } else if (g.altura > 0.005 && g.estadoGlobo === 'activo') {
+      html += '<p class="dato tenue">Completa una tarea y sale una paloma a buscarlo. Desde aquí son ' + plural(diasParaRescatar(g, g.altura), 'día distinto', 'días distintos') + '.</p>';
+    }
+    html += '<p class="dato tenue">' + (g.material === 'vidrio' ? 'Vidrio: no rebota, sube más rápido.' : 'Caucho: rebota, perdona.') + ' Peso ' + g.peso + '.</p>';
+  }
+  return html + '</div>';
+}
+function bloqueHistorial(g) {
+  const hechas = accionesDe(g).filter((a) => a.estado === 'completada' && a.completadaEn)
+    .sort((a, b) => (a.completadaEn < b.completadaEn ? 1 : -1)).slice(0, 6);
+  const rescates = estado.rescates.filter((r) => r.globoId === g.id).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 6);
+  if (!hechas.length && !rescates.length) return '';
+  let html = '<div class="bloque"><h3>HISTORIAL</h3>';
+  if (hechas.length) {
+    html += '<span class="rotulo-campo">Últimas veces que lo tocaste</span>';
+    for (const a of hechas) {
+      html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(diaDeAccion(a)) + '</span><span class="dato">' + escapar(a.titulo) + '</span>' +
+        (g.estadoGlobo === 'activo' ? '<button class="boton mini" data-accion="repetir" data-id="' + a.id + '" title="Volver a ponerla como pendiente" aria-label="Repetir: ' + escapar(a.titulo) + '">OTRA VEZ</button>' : '<span></span>') + '</div>';
+    }
+  }
+  if (rescates.length) {
+    html += '<span class="rotulo-campo" style="margin-top:14px">Rescates</span>';
+    for (const r of rescates) {
+      html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(r.fecha) + '</span><span class="dato">desde ' + r.alturaInicial.toFixed(2) + ', ' +
+        plural(r.diasRequeridos, 'día', 'días') + '. ' + (r.terminado ? (MOTIVOS[r.motivo] || 'Sin motivo anotado') : 'Quedó a medias' + (r.motivo ? ' (' + MOTIVOS[r.motivo] + ')' : '')) + '</span><span></span></div>';
+    }
+  }
+  return html + '</div>';
+}
+function plantillaGlobo(v) {
+  const g = buscarGlobo(v.id);
+  if (!g) return cabeza('GLOBO') + '<div class="v-cuerpo"></div>';
+  const soltado = g.estadoGlobo === 'soltado', padre = esPadre(g), propias = tieneTareasPropias(g);
+  const dueno = g.padreId ? buscarGlobo(g.padreId) : null;
+  let html = cabeza((dueno ? '<span class="migas">' + escapar(dueno.nombre) + ' /</span>' : '') + escapar(g.nombre),
+    '<canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>');
+  html += '<div class="v-cuerpo">';
+  if (soltado) {
+    html += '<div class="bloque"><h3>GLOBO SOLTADO</h3><p class="dato">Lo soltaste el ' + fechaCorta(g.soltadoEn || hoy()) + '. Su historial sigue aquí.</p>' +
+      '<div class="botones"><button class="boton principal" data-accion="recuperar" data-id="' + g.id + '">VOLVER A AGARRARLO</button></div></div>';
+  }
+  if ((!padre || propias) && !soltado) html += bloqueTareas(g, v, padre ? 'TAREAS PROPIAS' : 'TAREAS');
+  if (padre) html += bloqueRacimo(g, propias);
+  html += bloqueEstado(g);
+  if (g.notaProposito) html += '<div class="bloque"><h3>POR QUÉ IMPORTA</h3><p class="lectura">' + escapar(g.notaProposito) + '</p></div>';
+  html += bloqueHistorial(g);
+  if (!soltado) {
+    html += '<div class="bloque"><div class="botones" style="margin-top:0"><button class="boton" data-accion="editar" data-id="' + g.id + '">EDITAR</button>' +
+      '<button class="boton suave" data-accion="soltar" data-id="' + g.id + '">SOLTAR GLOBO</button></div></div>';
+  }
+  return html + '</div>';
+}
+
+/* --- 6.3 Crear o editar un globo. Solo el nombre es obligatorio. --- */
+function plantillaFormulario(v) {
+  const g = v.id ? buscarGlobo(v.id) : null;
+  if (!v.borrador) {
+    v.borrador = g ? { color: g.color, peso: g.peso, material: g.material }
+      : { color: PALETA_GLOBOS[estado.globos.length % PALETA_GLOBOS.length], peso: 3, material: 'caucho' };
+  }
+  const b = v.borrador;
+  const tieneHijos = g ? estado.globos.some((x) => x.padreId === g.id) : false;   // un globo con hijos no puede ser hijo: dos niveles
+  const candidatos = tieneHijos ? [] : estado.globos.filter((p) => p.estadoGlobo === 'activo' && !p.padreId && (!g || p.id !== g.id));
+  const padreActual = g ? (g.padreId || '') : (v.padreId || '');
+  const elegido = (condicion) => (condicion ? ' elegido' : '');
+
+  let html = cabeza(g ? 'EDITAR GLOBO' : 'NUEVO GLOBO') + '<div class="v-cuerpo"><form data-form="globo" class="bloque" autocomplete="off">';
+  html += '<label class="campo"><span>Nombre</span><input type="text" name="nombre" maxlength="40" required placeholder="Ej.: Familia" enterkeyhint="done" value="' + escapar(g ? g.nombre : '') + '"></label>';
+  html += '<p class="error-suave oculto" id="error-nombre"></p>';
+  html += '<span class="rotulo-campo">Color</span><div class="muestras">' + PALETA_GLOBOS.map((c) =>
+    '<button type="button" class="muestra' + elegido(c === b.color) + '" style="--c:' + c + '" data-accion="elegir" data-campo="color" data-valor="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div>';
+
+  html += '<details' + (g ? ' open' : '') + '><summary>Más opciones</summary>';
+  html += '<span class="rotulo-campo">Ritmo</span><div class="ritmo"><input type="number" name="n" min="1" max="99" value="' + (g ? g.periodicidadN : 1) + '" aria-label="Acciones"> acciones cada ' +
+    '<input type="number" name="x" min="1" max="365" value="' + (g ? g.periodicidadX : 7) + '" aria-label="Días"> días</div>';
+  html += '<span class="rotulo-campo">Peso (cuánto importa)</span><div class="pesos">' + [1, 2, 3, 4, 5].map((p) =>
+    '<button type="button" class="peso' + elegido(p === b.peso) + '" data-accion="elegir" data-campo="peso" data-valor="' + p + '" aria-label="Peso ' + p + '"><i style="width:' + (4 + p * 5) + 'px;height:' + (4 + p * 5) + 'px"></i></button>').join('') + '</div>';
+  html += '<span class="rotulo-campo">Material</span><div class="materiales">' +
+    '<button type="button" class="material' + elegido(b.material === 'caucho') + '" data-accion="elegir" data-campo="material" data-valor="caucho"><b>Caucho</b><span>rebota, perdona</span></button>' +
+    '<button type="button" class="material' + elegido(b.material === 'vidrio') + '" data-accion="elegir" data-campo="material" data-valor="vidrio"><b>Vidrio</b><span>no rebota, sube más rápido</span></button></div>';
+  if (candidatos.length) {
+    html += '<label class="campo"><span>Globo padre</span><select name="padre"><option value="">Ninguno</option>' + candidatos.map((p) =>
+      '<option value="' + p.id + '"' + (p.id === padreActual ? ' selected' : '') + '>' + escapar(p.nombre) + '</option>').join('') + '</select></label>';
+  }
+  if (g && esPadre(g)) {
+    html += '<span class="rotulo-campo">¿Se compensan entre sí sus hijos?</span>' +
+      '<input type="range" name="compensacion" min="0" max="100" step="1" value="' + g.compensacion + '" data-deslizador="compensacion-formulario" aria-label="¿Se compensan entre sí?">' +
+      '<div class="extremos"><span>NADA</span><span>TOTALMENTE</span></div><p class="dato" id="vivo-frase-formulario" style="margin-bottom:16px">' + fraseCompensacion(g.compensacion) + '</p>';
+  }
+  html += '<label class="campo"><span>Por qué importa (opcional)</span><textarea name="nota" rows="3" maxlength="600">' + escapar(g ? g.notaProposito : '') + '</textarea></label>';
+  html += '</details>';
+  html += '<div class="botones"><button class="boton principal">' + (g ? 'GUARDAR' : 'INFLAR GLOBO') + '</button>' +
+    '<button type="button" class="boton suave" data-accion="cerrar">CANCELAR</button></div></form></div>';
+  return html;
+}
+
+function plantillaArchivo() {
+  const soltados = estado.globos.filter((g) => g.estadoGlobo === 'soltado');
+  let html = cabeza('ARCHIVO') + '<div class="v-cuerpo"><div class="bloque"><h3>GLOBOS SOLTADOS</h3>';
+  if (!soltados.length) html += '<p class="dato tenue">No hay globos soltados.</p>';
+  for (const g of soltados) {
+    html += '<button class="fila-hijo" data-accion="abrir-globo" data-id="' + g.id + '"><i class="punto" style="background:' + g.color + '"></i>' +
+      '<span class="nombre">' + escapar(g.nombre) + '</span><span class="dato tenue">' + fechaCorta(g.soltadoEn || hoy()) + '</span></button>';
+  }
+  return html + '<p class="dato tenue" style="margin-top:12px">Soltar no borra nada. Toca un globo para ver su historial o volver a agarrarlo.</p></div></div>';
+}
+function plantillaConfirmar(v) {
+  return cabeza(v.titulo) + '<div class="v-cuerpo"><div class="bloque"><p class="dato">' + v.texto + '</p>' +
+    '<div class="botones"><button class="boton principal" data-accion="aceptar">' + v.si + '</button>' +
+    '<button class="boton suave" data-accion="cerrar">CANCELAR</button></div></div></div>';
+}
+
+/* --- Entrar y salir de un racimo, con telón --- */
+function conTelon(cambio) {
+  const telon = $('telon');
+  telon.classList.add('cerrado');
+  sonido.telon();
+  setTimeout(() => { cambio(); telon.classList.remove('cerrado'); }, 300);
+}
+function cambiarDePantalla(padreId) {
+  cerrarVentana(true);
+  conTelon(() => { escena.padreAbierto = padreId; escena.vis = {}; escena.seleccion = null; refrescar(); });
+}
+function abrirElemento(item) {
+  if (item.esRacimo) cambiarDePantalla(item.globo.id);       // un racimo se abre como una pantalla propia
+  else abrirVentana({ tipo: 'globo', id: item.globo.id });   // mirar no cambia nada: abrir no cuenta como tocar
+}
+
+/* --- 6.4 La pregunta del rescate --- */
+function preguntarMotivo(globoId) {
+  const g = buscarGlobo(globoId);
+  if (!g || !g.rescate || g.rescate.motivo || g.estadoGlobo !== 'activo') return;
+  motivoPendiente = { globoId: g.id, iniciadoEn: g.rescate.iniciadoEn };
+  $('pregunta').innerHTML = '<p class="p-titulo">¿Por qué se te fue este globo?</p><p class="p-globo">' + escapar(g.nombre) + '</p>' +
+    '<div class="p-opciones">' + Object.keys(MOTIVOS).map((clave) =>
+      '<button class="boton" data-accion="motivo" data-motivo="' + clave + '">' + MOTIVOS[clave] + '</button>').join('') + '</div>' +
+    '<button class="enlace" data-accion="motivo" data-motivo="">omitir</button>';
+  $('pregunta').classList.add('abierta');
+}
+function cerrarPregunta() { motivoPendiente = null; $('pregunta').classList.remove('abierta'); }
+
+function ejecutarSoltar(g) {
+  const clave = claveVisibleDe(g), v = clave ? escena.vis[clave] : null;
+  if (v && v.geo && v.item.globo.id === g.id) {
+    escena.fantasmas.push({ x: v.geo.cx, y: v.geo.cy, d: v.geo.d, color: g.color, material: g.material, t0: escena.tiempo });
+  }
+  if (escena.padreAbierto === g.id) { escena.padreAbierto = null; escena.vis = {}; }
+  soltarGlobo(g);
+  cerrarVentana(true);
+  cerrarPregunta();
+  sonido.soltar();
+  refrescar();
+  avisar('Soltaste «' + g.nombre + '». Queda en el archivo, con su historial.');
+}
+
+/* --- Lo que hace cada botón --- */
+const acciones = {
+  nuevo() {
+    abrirVentana({ tipo: 'formulario', id: null, padreId: escena.padreAbierto });
+    setTimeout(() => { const campo = ventana.querySelector('input[name=nombre]'); if (campo) campo.focus(); }, 320);
+  },
+  cerrar() {
+    if (vista && vista.volverA) { vista = vista.volverA; pintarVentana(true); sonido.cerrar(); }
+    else cerrarVentana();
+  },
+  'abrir-globo'(el) { abrirVentana({ tipo: 'globo', id: el.dataset.id, volverA: vista && vista.tipo !== 'formulario' ? vista : null }); },
+  'abrir-padre'() { abrirVentana({ tipo: 'globo', id: escena.padreAbierto }); },
+  editar(el) { abrirVentana({ tipo: 'formulario', id: el.dataset.id, volverA: vista }); },
+  archivo() { abrirVentana({ tipo: 'archivo' }); },
+  volver() { cambiarDePantalla(null); },
+  aceptar() { if (vista && vista.alAceptar) vista.alAceptar(); },
+  sonido() {
+    estado.ajustes.sonido = !estado.ajustes.sonido;
+    guardarAjustes(); pintarBarra(); sonido.moneda();
+  },
+  soltar(el) {
+    const g = buscarGlobo(el.dataset.id);
+    if (!g) return;
+    abrirVentana({
+      tipo: 'confirmar', titulo: 'SOLTAR GLOBO', si: 'SOLTARLO', volverA: vista,
+      texto: 'Soltar es una decisión, no un descuido. «' + escapar(g.nombre) + '» sale del cielo y queda en el archivo con todo su historial. Puedes volver a agarrarlo cuando quieras.',
+      alAceptar: () => ejecutarSoltar(g),
+    });
+  },
+  recuperar(el) {
+    const g = buscarGlobo(el.dataset.id);
+    if (!g) return;
+    recuperarGlobo(g);
+    escena.recienInflado = g.id;
+    cerrarVentana(true);
+    sonido.inflar();
+    refrescar();
+    avisar('«' + g.nombre + '» vuelve al cielo.');
+  },
+
+  // Completar una tarea: lo único que cuenta como atender un globo.
+  marcar(el) {
+    const accion = estado.acciones.find((a) => a.id === el.dataset.id);
+    if (!accion) return;
+    const globo = buscarGlobo(accion.globoId);
+    const resultado = completarAccion(accion);
+    const clave = claveVisibleDe(globo), v = clave ? escena.vis[clave] : null;
+    const sobreElGlobo = v && v.geo ? [v.geo.cx, v.geo.cy - v.geo.alto / 2 - 9] : null;
+
+    if (resultado.salioPaloma || resultado.avanzo) {
+      // Hubo movimiento: se cierra el panel para que se vea la paloma.
+      cerrarVentana(true);
+      if (v) {
+        if (resultado.salioPaloma) {
+          v.paloma = { estado: 'saliendo', t0: escena.tiempo };
+          v.congeladoHasta = escena.tiempo + 1.3;     // el globo espera a que llegue la paloma
+        }
+        if (sobreElGlobo) textoFlotante(resultado.salioPaloma ? 'PALOMA EN CAMINO' : '+1 DIA', sobreElGlobo[0], sobreElGlobo[1], '#F2F0FF');
+        v.celebrar = resultado.termino && !v.item.esRacimo;
+      }
+      if (resultado.salioPaloma) sonido.paloma(); else sonido.tramo();
+      refrescar();
+      if (resultado.salioPaloma) setTimeout(() => preguntarMotivo(globo.id), 2400);
+    } else {
+      sonido.moneda();
+      if (v && sobreElGlobo) { v.brinco = escena.tiempo; textoFlotante('+1', sobreElGlobo[0], sobreElGlobo[1], '#4DE08A'); }
+      refrescar();
+      if (rescateActivo(globo)) avisar('Hoy ya contó. La paloma avanza un tramo por día, no por tarea.');
+    }
+  },
+  desmarcar(el) {
+    const accion = estado.acciones.find((a) => a.id === el.dataset.id);
+    if (!accion) return;
+    descompletarAccion(accion);
+    const globo = buscarGlobo(accion.globoId);
+    if (motivoPendiente && (!globo || !globo.rescate)) cerrarPregunta();
+    sonido.toque();
+    refrescar();
+  },
+  'abrir-tarea'(el) { if (vista) { vista.tareaAbierta = el.dataset.id || null; pintarVentana(); } },
+  'quitar-tarea'(el) {
+    const accion = estado.acciones.find((a) => a.id === el.dataset.id);
+    if (accion) quitarAccion(accion);
+    if (vista) vista.tareaAbierta = null;
+    sonido.toque();
+    refrescar();
+  },
+  repetir(el) {
+    const accion = estado.acciones.find((a) => a.id === el.dataset.id);
+    const globo = accion && buscarGlobo(accion.globoId);
+    if (!globo) return;
+    crearAccion(globo, accion.titulo);
+    sonido.toque();
+    refrescar();
+    const cuerpo = ventana.querySelector('.v-cuerpo');
+    if (cuerpo) cuerpo.scrollTop = 0;
+  },
+  elegir(el) {
+    if (!vista || !vista.borrador) return;
+    vista.borrador[el.dataset.campo] = el.dataset.campo === 'peso' ? Number(el.dataset.valor) : el.dataset.valor;
+    for (const hermano of el.parentElement.children) hermano.classList.toggle('elegido', hermano === el);
+    sonido.toque();
+  },
+
+  motivo(el) {
+    const pendiente = motivoPendiente;
+    if (!pendiente) { cerrarPregunta(); return; }
+    const motivo = el.dataset.motivo || null;
+    if (motivo) fijarMotivo(pendiente.globoId, pendiente.iniciadoEn, motivo);
+    sonido.toque();
+    const g = buscarGlobo(pendiente.globoId);
+    if (motivo === 'dejo-de-importarme' && g) {
+      // Si dejó de importar, se ofrece soltarlo deliberadamente en vez de rescatarlo.
+      $('pregunta').innerHTML = '<p class="p-titulo">Si ya no te importa, puedes soltarlo</p>' +
+        '<p class="p-globo">Soltar es una decisión, no un descuido. «' + escapar(g.nombre) + '» quedaría en el archivo con su historial.</p>' +
+        '<div class="p-opciones"><button class="boton" data-accion="soltar-por-motivo">SOLTARLO</button>' +
+        '<button class="boton" data-accion="seguir-rescatando">SEGUIR RESCATÁNDOLO</button></div>';
+      return;
+    }
+    cerrarPregunta();
+    if (vista) pintarVentana();
+  },
+  'soltar-por-motivo'() {
+    const g = motivoPendiente && buscarGlobo(motivoPendiente.globoId);
+    cerrarPregunta();
+    if (g) ejecutarSoltar(g);
+  },
+  'seguir-rescatando'() { cerrarPregunta(); sonido.toque(); },
+
+  // Cinco toques seguidos en la fecha abren el panel de pruebas.
+  fecha() {
+    const t = Date.now();
+    acciones._toques = (acciones._toques || []).filter((x) => t - x < 2500);
+    acciones._toques.push(t);
+    if (acciones._toques.length >= 5) { acciones._toques = []; abrirVentana({ tipo: 'pruebas' }); }
+  },
+
+  adelantar(el) { adelantarReloj(Number(el.dataset.dias)); },
+  'reloj-real'() {
+    estado.ajustes.desfaseDias = 0;
+    estado.ajustes.ultimoDiaVisto = hoy();
+    guardarAjustes(); recalcularTodo(); refrescar();
+    avisar('Reloj en la fecha real. Los globos esperan a que el tiempo real los alcance.');
+  },
+  'restablecer-parametros'() {
+    estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO);
+    guardarAjustes(); recalcularTodo(); refrescar();
+  },
+  'globos-de-prueba'() { crearGlobosDePrueba(); cerrarVentana(true); sonido.inflar(); },
+  exportar() { exportarCopia(); },
+  importar() { $('archivo-importar').click(); },
+  'borrar-todo'() {
+    abrirVentana({
+      tipo: 'confirmar', titulo: 'BORRAR TODO', si: 'BORRAR TODO', volverA: { tipo: 'pruebas' },
+      texto: 'Esto borra de este navegador todos los globos, tareas e historial, y deja la app vacía. No se puede deshacer. Si quieres conservarlos, exporta una copia antes.',
+      alAceptar: () => { almacen.borrarTodo().then(() => location.reload()); },
+    });
+  },
+};
+
+/* --- Lo que hace cada formulario al enviarse --- */
+const formularios = {
+  'nueva-tarea'(form) {
+    const globo = buscarGlobo(form.dataset.id);
+    const titulo = form.elements.titulo.value.trim();
+    if (!globo || !titulo) return;
+    crearAccion(globo, titulo);
+    sonido.toque();
+    refrescar();
+    const campo = ventana.querySelector('[data-form="nueva-tarea"] input');
+    if (campo) campo.focus();
+  },
+  tarea(form) {
+    const accion = estado.acciones.find((a) => a.id === form.dataset.id);
+    const titulo = form.elements.titulo.value.trim();
+    if (!accion || !titulo) return;
+    accion.titulo = titulo;
+    accion.nota = form.elements.nota.value.trim();
+    accion.vence = form.elements.vence.value || null;
+    almacen.guardarAccion(accion);
+    if (vista) vista.tareaAbierta = null;
+    sonido.toque();
+    refrescar();
+  },
+  globo(form) {
+    const v = vista;
+    const g = v.id ? buscarGlobo(v.id) : null;
+    const nombre = form.elements.nombre.value.trim();
+    if (!nombre) return;
+    const padreId = form.elements.padre ? (form.elements.padre.value || null) : (g ? g.padreId : (v.padreId || null));
+    // Dos globos pueden llamarse igual solo si tienen padres distintos
+    const repetido = estado.globos.some((x) => x !== g && (x.padreId || null) === padreId && x.nombre.trim().toLowerCase() === nombre.toLowerCase());
+    if (repetido) {
+      const error = $('error-nombre');
+      error.textContent = 'Ya hay un globo con ese nombre ahí. Cámbiale algo para distinguirlos.';
+      error.classList.remove('oculto');
+      return;
+    }
+    const datos = {
+      nombre: nombre, color: v.borrador.color, peso: v.borrador.peso, material: v.borrador.material,
+      periodicidadN: entero(form.elements.n.value, 1, 99, 1), periodicidadX: entero(form.elements.x.value, 1, 365, 7),
+      padreId: padreId, notaProposito: form.elements.nota.value.trim(),
+    };
+    if (form.elements.compensacion) datos.compensacion = entero(form.elements.compensacion.value, 0, 100, 50);
+    if (g) {
+      Object.assign(g, datos);
+      almacen.guardarGlobo(g);
+      recalcularTodo();
+      sonido.moneda();
+      vista = v.volverA || null;
+      if (!vista) ventana.classList.remove('abierta');
+      refrescar();
+      if (vista) pintarVentana(true);
+    } else {
+      const nuevo = crearGlobo(datos);
+      escena.recienInflado = nuevo.id;
+      setTimeout(() => { if (escena.recienInflado === nuevo.id) escena.recienInflado = null; }, 1500);
+      cerrarVentana(true);
+      sonido.inflar();
+      refrescar();
+      setTimeout(() => {
+        const clave = claveVisibleDe(nuevo), vis = clave ? escena.vis[clave] : null;
+        if (vis && vis.geo) textoFlotante('LISTO!', vis.geo.cx, vis.geo.cy - vis.geo.alto / 2 - 9, '#FFD23B');
+      }, 850);
+    }
+  },
+  adelantar(form) { adelantarReloj(Number(form.elements.dias.value)); },
+};
+
+/* --- Escuchar al usuario --- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-accion]');
+  if (!el || el.disabled) return;
+  const funcion = acciones[el.dataset.accion];
+  if (funcion) funcion(el, e);
+});
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  const funcion = formularios[form.dataset.form];
+  if (funcion) funcion(form);
+});
+// El deslizador de compensación mueve el globo en vivo, sin repintar el panel
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.dataset) return;
+  if (el.dataset.deslizador === 'compensacion') {
+    const g = buscarGlobo(el.dataset.id);
+    if (!g) return;
+    g.compensacion = Number(el.value);
+    const h = alturaDe(g);
+    $('vivo-altura').textContent = h.toFixed(2);
+    $('vivo-zona').textContent = zonaDeAltura(h);
+    $('vivo-medidor').innerHTML = htmlMedidor(h);
+    $('vivo-hijos').innerHTML = filasRacimo(g);
+    $('vivo-frase').textContent = fraseCompensacion(g.compensacion);
+    const animoNuevo = animoDelNino();
+    if (animoNuevo !== escena.animo) { escena.animo = animoNuevo; }
+    pintarMarcador();
+  } else if (el.dataset.deslizador === 'compensacion-formulario') {
+    $('vivo-frase-formulario').textContent = fraseCompensacion(Number(el.value));
+  }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (!el.dataset) return;
+  if (el.dataset.deslizador === 'compensacion') {
+    const g = buscarGlobo(el.dataset.id);
+    if (g) { almacen.guardarGlobo(g); sonido.toque(); }
+  } else if (el.dataset.parametro) {
+    let valor = Number(el.value);
+    if (!isFinite(valor)) return;
+    if (el.dataset.parametro.indexOf('lambda') === 0) valor = limitar(valor, 0, 1);
+    if (el.dataset.parametro.indexOf('dmax') === 0) valor = Math.max(1, Math.round(valor));
+    parametros()[el.dataset.parametro] = valor;
+    guardarAjustes(); recalcularTodo(); refrescar();
+  }
+});
+
+lienzo.addEventListener('click', (e) => {
+  const v = globoEn(e.clientX, e.clientY);
+  if (v) { abrirElemento(v.item); return; }
+  if (vista) { cerrarVentana(); return; }
+  if (!estado.globos.some((g) => g.estadoGlobo === 'activo')) acciones.nuevo();   // pantalla de título: tocar infla el primero
+});
+lienzo.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const v = globoEn(e.clientX, e.clientY);
+  escena.seleccion = v ? v.clave : null;
+  lienzo.style.cursor = v ? 'pointer' : 'default';
+});
+lienzo.addEventListener('pointerleave', () => { escena.seleccion = null; });
+
+// Teclado: flechas para elegir globo, Enter para abrirlo, N para uno nuevo, Esc para cerrar
+const CODIGO_SECRETO = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let teclasRecientes = [];
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if ($('pregunta').classList.contains('abierta')) cerrarPregunta();
+    else if (vista) acciones.cerrar();
+    else if (escena.padreAbierto) cambiarDePantalla(null);
+    return;
+  }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  teclasRecientes.push(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  teclasRecientes = teclasRecientes.slice(-CODIGO_SECRETO.length);
+  if (teclasRecientes.join(',') === CODIGO_SECRETO.join(',')) { teclasRecientes = []; abrirVentana({ tipo: 'pruebas' }); return; }
+  if (vista || e.target.tagName === 'BUTTON') return;
+  const lista = Object.keys(escena.vis).map((k) => escena.vis[k]).filter((v) => v.geo).sort((a, b) => a.x - b.x);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    if (!lista.length) return;
+    const paso = e.key === 'ArrowRight' ? 1 : -1;
+    let i = lista.findIndex((v) => v.clave === escena.seleccion);
+    i = i < 0 ? (paso > 0 ? 0 : lista.length - 1) : (i + paso + lista.length) % lista.length;
+    escena.seleccion = lista[i].clave;
+    sonido.toque();
+    e.preventDefault();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    const v = escena.seleccion ? escena.vis[escena.seleccion] : null;
+    if (v) { abrirElemento(v.item); e.preventDefault(); }
+  } else if (e.key === 'n' || e.key === 'N' || e.key === '+') {
+    acciones.nuevo();
+    e.preventDefault();
+  }
+});
+window.addEventListener('resize', ajustarLienzo);
+
+/* ---------------------------------------------------------------------------
+   9. PANEL DE PRUEBAS (oculto)
+   Para comprobar la mecánica sin esperar días de verdad, y para calibrar.
+   --------------------------------------------------------------------------- */
+function adelantarReloj(dias) {
+  dias = Math.round(dias);
+  if (!(dias > 0)) return;
+  estado.ajustes.desfaseDias += dias;
+  recalcularTodo();
+  estado.ajustes.ultimoDiaVisto = hoy();
+  guardarAjustes();
+  sonido.tramo();
+  refrescar();
+  avisar('Reloj adelantado ' + plural(dias, 'día', 'días') + '. Hoy es ' + fechaCorta(hoy()) + '.');
+}
+function crearGlobosDePrueba() {
+  const nombres = ['Ejercicio', 'Familia', 'Estudio', 'Lectura', 'Amigos', 'Dormir', 'Trabajo', 'Dinero', 'Casa', 'Música', 'Pareja', 'Salud'];
+  const alturas = [0, 0.25, 0.58, 0, 0.87, 0.1, 0.44, 0.98, 0, 0.7, 0.33, 0];
+  const poner = (datos, altura) => {
+    const g = crearGlobo(Object.assign({ notaProposito: 'Globo de prueba.' }, datos));
+    g.altura = altura; g.alturaAmanecer = altura;
+    almacen.guardarGlobo(g);
+    return g;
+  };
+  let salud = null;
+  nombres.forEach((nombre, i) => {
+    salud = poner({ nombre: nombre, color: PALETA_GLOBOS[i % PALETA_GLOBOS.length], peso: 1 + ((i * 2) % 5), material: i % 4 === 3 ? 'vidrio' : 'caucho' }, alturas[i]);
+  });
+  [['Comer bien', 0.1], ['Médico', 0.8], ['Caminar', 0.3]].forEach((par, i) => {
+    poner({ nombre: par[0], color: PALETA_GLOBOS[(i + 2) % PALETA_GLOBOS.length], padreId: salud.id }, par[1]);
+  });
+  recalcularTodo();
+  refrescar();
+}
+function exportarCopia() {
+  const datos = { app: 'globos', version: 1, exportado: new Date().toISOString(), globos: estado.globos, acciones: estado.acciones, rescates: estado.rescates, ajustes: estado.ajustes };
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+  enlace.download = 'globos-copia-' + hoy() + '.json';
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 3000);
+}
+$('archivo-importar').addEventListener('change', async (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (!archivo) return;
+  try {
+    const datos = JSON.parse(await archivo.text());
+    if (datos.app !== 'globos' || !Array.isArray(datos.globos)) throw new Error('formato');
+    abrirVentana({
+      tipo: 'confirmar', titulo: 'IMPORTAR COPIA', si: 'REEMPLAZAR', volverA: { tipo: 'pruebas' },
+      texto: 'Esto reemplaza todo lo que hay ahora en este navegador por la copia (' + plural(datos.globos.length, 'globo', 'globos') + '). No se puede deshacer.',
+      alAceptar: async () => {
+        await almacen.borrarTodo();
+        for (const g of datos.globos) await almacen.guardarGlobo(g);
+        for (const a of datos.acciones || []) await almacen.guardarAccion(a);
+        for (const r of datos.rescates || []) await almacen.guardarRescate(r);
+        await almacen.guardarAjustes(datos.ajustes || {});
+        location.reload();
+      },
+    });
+  } catch (error) {
+    avisar('Ese archivo no es una copia de GLOBOS.');
+  }
+});
+function plantillaPruebas() {
+  const p = parametros(), desfase = estado.ajustes.desfaseDias, dia = hoy();
+  let html = cabeza('PANEL DE PRUEBAS') + '<div class="v-cuerpo">';
+
+  html += '<div class="bloque"><h3>RELOJ</h3><p class="dato">Hoy en la app: ' + fechaCorta(dia) + ' ' + dia.slice(0, 4) + '.<br><span class="tenue">' +
+    (desfase ? 'Va ' + plural(desfase, 'día', 'días') + ' por delante de la fecha real.' : 'Es la fecha real.') + '</span></p>' +
+    '<div class="botones">' + [1, 3, 7, 30].map((n) => '<button class="boton" data-accion="adelantar" data-dias="' + n + '">+' + n + ' ' + (n === 1 ? 'DÍA' : 'DÍAS') + '</button>').join('') + '</div>' +
+    '<form class="nueva-tarea" data-form="adelantar"><input type="number" name="dias" min="1" max="3650" placeholder="Otra cantidad de días" aria-label="Días a adelantar"><button class="boton">IR</button></form>' +
+    (desfase ? '<div class="botones"><button class="boton suave" data-accion="reloj-real">VOLVER A LA FECHA REAL</button></div>' : '') + '</div>';
+
+  html += '<div class="bloque"><h3>ALTURA DE CADA GLOBO</h3>';
+  if (!estado.globos.length) html += '<p class="dato tenue">Todavía no hay globos.</p>';
+  else {
+    html += '<table class="alturas"><tr><th>Globo</th><th>Altura</th><th>Propia</th><th>Rescate</th><th>Ritmo</th></tr>';
+    for (const g of estado.globos) {
+      const r = g.rescate ? (g.rescate.terminadoEn ? 'hoy' : g.rescate.diasCumplidos.length + '/' + g.rescate.diasRequeridos) : '-';
+      const alDia = contarAcciones(g, sumarDias(dia, 1 - g.periodicidadX), dia) >= g.periodicidadN;
+      html += '<tr><td>' + (g.padreId ? '· ' : '') + escapar(g.nombre) + (g.estadoGlobo === 'soltado' ? ' (soltado)' : '') + '</td>' +
+        '<td>' + alturaDe(g).toFixed(4) + '</td><td>' + (esPadre(g) ? (tieneTareasPropias(g) ? g.altura.toFixed(4) : 'no') : '=') + '</td>' +
+        '<td>' + r + '</td><td>' + (esPadre(g) && !tieneTareasPropias(g) ? '-' : (alDia ? 'al día' : (enGracia(g, sumarDias(dia, 1)) ? 'gracia' : 'falta'))) + '</td></tr>';
+    }
+    html += '</table>';
+  }
+  html += '</div>';
+
+  const campo = (rotulo, clave, paso) => '<label>' + rotulo + '<input type="number" step="' + paso + '" data-parametro="' + clave + '" value="' + p[clave] + '"></label>';
+  html += '<div class="bloque"><h3>NÚMEROS DE LAS FÓRMULAS</h3><div class="parametros">' +
+    campo('λ CAUCHO (SUBIDA)', 'lambdaCaucho', 0.01) + campo('λ VIDRIO (SUBIDA)', 'lambdaVidrio', 0.01) +
+    campo('DMAX CAUCHO (DÍAS)', 'dmaxCaucho', 1) + campo('DMAX VIDRIO (DÍAS)', 'dmaxVidrio', 1) +
+    campo('ρ EN "NADA"', 'rhoMin', 0.5) + campo('ρ EN "TOTALMENTE"', 'rhoMax', 0.5) + '</div>' +
+    '<p class="dato tenue">Los cambios valen desde ya. La subida se aplica en los días que vengan.</p>' +
+    '<div class="botones"><button class="boton suave" data-accion="restablecer-parametros">RESTABLECER</button></div></div>';
+
+  html += '<div class="bloque"><h3>HERRAMIENTAS</h3><div class="botones" style="margin-top:0">' +
+    '<button class="boton" data-accion="globos-de-prueba">CREAR 12 GLOBOS DE PRUEBA</button>' +
+    '<button class="boton" data-accion="exportar">EXPORTAR COPIA</button>' +
+    '<button class="boton" data-accion="importar">IMPORTAR COPIA</button>' +
+    '<button class="boton suave" data-accion="borrar-todo">BORRAR TODO</button></div>' +
+    '<p class="dato tenue">La copia sirve para guardar tus datos o pasarlos del celular al computador.</p></div>';
+  return html + '</div>';
+}
+
+const PLANTILLAS = { globo: plantillaGlobo, formulario: plantillaFormulario, archivo: plantillaArchivo, confirmar: plantillaConfirmar, pruebas: plantillaPruebas };
+
+/* ---------------------------------------------------------------------------
+   10. ARRANQUE
+   --------------------------------------------------------------------------- */
+function alCambiarElDia() {
+  if (hoy() === estado.ajustes.ultimoDiaVisto) return;
+  recalcularTodo();
+  estado.ajustes.ultimoDiaVisto = hoy();
+  guardarAjustes();
+  refrescar();
+}
+async function arrancar() {
+  const guardados = await almacen.leerAjustes();
+  Object.assign(estado.ajustes, guardados);
+  estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, guardados.parametros || {});
+  estado.globos = (await almacen.leerGlobos()).map(normalizarGlobo);
+  estado.acciones = await almacen.leerAcciones();
+  estado.rescates = await almacen.leerRescates();
+
+  // Se recuerdan las alturas de antes para que los globos se VEAN subir al abrir la app
+  const previas = {};
+  for (const g of estado.globos) if (g.estadoGlobo === 'activo' && !g.padreId) previas[g.id] = alturaDe(g);
+  const diaAnterior = estado.ajustes.ultimoDiaVisto;
+
+  recalcularTodo();                       // aplica, una sola vez, los días que hayan pasado
+  escena.alturasPrevias = previas;
+  estado.ajustes.ultimoDiaVisto = hoy();
+  guardarAjustes();
+
+  ajustarLienzo();
+  escena.animo = animoDelNino();
+  refrescar();
+  requestAnimationFrame(ciclo);
+  setTimeout(() => $('telon').classList.remove('cerrado'), 250);
+
+  if (estado.globos.some((g) => g.estadoGlobo === 'activo')) {
+    const pasaron = diaAnterior ? diasEntre(diaAnterior, hoy()) : 0;
+    setTimeout(() => {
+      if (pasaron > 0) avisar(pasaron === 1 ? 'Pasó 1 día desde la última vez.' : 'Pasaron ' + pasaron + ' días desde la última vez.');
+      else textoFlotante('LISTO!', escena.ancho / 2, escena.yMano - escena.dMax - 8, '#FFD23B');
+    }, 800);
+  }
+  arrancado = true;
+  setInterval(alCambiarElDia, 30000);     // si la app queda abierta y pasa la medianoche
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alCambiarElDia(); });
+}
+arrancar();
+</script>
+</body>
+</html>
