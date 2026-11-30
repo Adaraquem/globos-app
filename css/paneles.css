@@ -1,0 +1,133 @@
+/* GLOBOS — css/paneles.css   Paneles, formularios y la pregunta del rescate. */
+
+/* ---- Ventana (el globo abierto, formularios, archivo, pruebas) ---- */
+#ventana {
+  --acento: var(--cian);
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
+  max-height: 88vh; max-height: 88dvh; display: flex; flex-direction: column;
+  background: var(--panel); padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -3px 0 var(--panel), 0 -6px 0 var(--acento);
+  transform: translateY(106%); visibility: hidden;
+  transition: transform .25s steps(5), visibility 0s .25s;
+}
+#ventana.abierta { transform: none; visibility: visible; transition: transform .25s steps(5), visibility 0s; }
+@media (min-width: 760px) {
+  #ventana {
+    left: auto; right: 18px; top: 66px; bottom: 78px; width: 404px; max-height: none; padding-bottom: 0;
+    box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--acento);
+    transform: translateX(118%);
+  }
+}
+.v-cabeza { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-bottom: 3px solid var(--panel-2); }
+.v-cabeza h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.15; text-transform: uppercase; overflow-wrap: anywhere; }
+.v-cabeza .migas { display: block; font-size: 10px; font-weight: 400; color: var(--tenue); margin-bottom: 2px; }
+.icono-globo { width: 28px; height: 38px; flex: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.v-cuerpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px 18px; scrollbar-width: thin; scrollbar-color: var(--linea) var(--panel); }
+.bloque { padding: 14px 0 4px; }
+.bloque + .bloque { border-top: 3px solid var(--panel-2); margin-top: 10px; }
+.bloque h3 { margin: 0 0 10px; font-family: var(--f-arcade); font-size: 8px; font-weight: 400; line-height: 1.6; color: var(--acento); }
+.dato { font-family: var(--f-datos); font-size: 20px; line-height: 1.15; margin: 6px 0; }
+.dato.grande { font-size: 40px; line-height: .9; margin: 0; }
+.lectura { font-family: var(--f-lectura); font-size: 14px; line-height: 1.5; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* campos de texto */
+input[type=text], input[type=number], input[type=date], textarea, select {
+  width: 100%; border: 0; border-radius: 0; outline: none; appearance: none; -webkit-appearance: none;
+  font-family: var(--f-datos); font-size: 21px; line-height: 1.1; color: var(--tinta);
+  background: #04040E; padding: 8px 10px; box-shadow: 0 0 0 2px var(--linea);
+  user-select: text; -webkit-user-select: text; color-scheme: dark;
+}
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 2px var(--amarillo); }
+textarea { font-family: var(--f-lectura); font-size: 16px; line-height: 1.4; resize: vertical; }
+input::placeholder, textarea::placeholder { color: #5A5A8C; }
+label.campo { display: block; margin: 0 0 14px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
+label.campo > span { display: block; margin-bottom: 6px; }
+
+/* tareas */
+.tarea { display: grid; grid-template-columns: 38px 1fr auto; gap: 4px; align-items: start; padding: 7px 0; border-bottom: 2px dotted var(--panel-2); }
+.casilla { position: relative; width: 28px; height: 28px; margin: 1px 0 0 2px; padding: 0; border: 0; cursor: pointer; background: #04040E; box-shadow: inset 0 0 0 3px var(--tinta); }
+.casilla.hecha { background: var(--verde); box-shadow: inset 0 0 0 3px var(--verde); }
+.casilla.hecha::after {
+  content: ''; position: absolute; left: 4px; top: 13px; width: 3px; height: 3px; background: var(--espacio);
+  box-shadow: 3px 3px 0 var(--espacio), 6px 6px 0 var(--espacio), 9px 3px 0 var(--espacio), 12px 0 0 var(--espacio), 15px -3px 0 var(--espacio), 18px -6px 0 var(--espacio);
+}
+.t-titulo { font-family: var(--f-datos); font-size: 22px; line-height: 1.1; padding-top: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.tarea.hecha .t-titulo { color: var(--tenue); text-decoration: line-through; cursor: default; }
+.t-nota { display: block; font-family: var(--f-lectura); font-size: 12px; line-height: 1.35; color: var(--tenue); margin-top: 2px; }
+.t-vence { font-family: var(--f-datos); font-size: 17px; color: var(--tenue); padding-top: 7px; white-space: nowrap; }
+.nueva-tarea { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 12px; }
+.nueva-tarea .boton { min-width: 44px; font-size: 16px; font-weight: 700; }
+.tarea-editor { display: grid; gap: 10px; padding: 10px 0 12px; border-bottom: 2px dotted var(--panel-2); }
+.en-linea { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--tenue); white-space: nowrap; }
+
+/* estado del globo */
+.altura { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.medidor { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 14px; }
+.medidor i { background: var(--panel-2); }
+.medidor i.on { background: var(--c, var(--amarillo)); }
+.extremos { display: flex; justify-content: space-between; margin: 5px 0 10px; font-size: 8px; color: var(--tenue); }
+.perdigones { display: flex; gap: 8px; margin: 8px 0; }
+.perdigones i { width: 12px; height: 12px; background: var(--amarillo); }
+.perdigones i.comido { background: var(--linea); }
+
+/* racimo: los hijos y cuánto arrastra cada uno */
+.fila-hijo { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 8px 4px; border: 0; background: none; cursor: pointer; text-align: left; border-bottom: 2px dotted var(--panel-2); }
+.fila-hijo .punto { width: 12px; height: 12px; }
+.fila-hijo .nombre { font-size: 12px; text-transform: uppercase; overflow-wrap: anywhere; }
+.fila-hijo .dato { margin: 0; }
+.arrastre { grid-column: 2 / 4; height: 8px; background: var(--panel-2); }
+.arrastre i { display: block; height: 100%; background: var(--rosa); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 4px 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; background: var(--linea); }
+input[type=range]::-moz-range-track { height: 8px; background: var(--linea); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 26px; margin-top: -9px; border: 0; border-radius: 0; background: var(--amarillo); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: var(--amarillo); }
+
+/* historial */
+.fila-historia { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; padding: 2px 0; }
+.fila-historia .dato { margin: 2px 0; overflow-wrap: anywhere; }
+
+/* formulario de globo */
+.muestras, .pesos { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.muestra { width: 32px; height: 32px; padding: 0; border: 0; cursor: pointer; background: var(--c); }
+.muestra.elegido { box-shadow: inset 0 0 0 4px var(--c), inset 0 0 0 8px var(--espacio); }
+.peso { width: 44px; height: 44px; padding: 0; border: 0; cursor: pointer; background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea); display: grid; place-items: center; }
+.peso i { background: var(--tenue); }
+.peso.elegido { box-shadow: 0 0 0 2px var(--amarillo); } .peso.elegido i { background: var(--amarillo); }
+.materiales { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.material { padding: 10px; border: 0; cursor: pointer; text-align: left; background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea); }
+.material b { display: block; font-size: 12px; text-transform: uppercase; }
+.material span { display: block; font-family: var(--f-datos); font-size: 18px; line-height: 1.05; color: var(--tenue); margin-top: 4px; }
+.material.elegido { box-shadow: 0 0 0 2px var(--amarillo); } .material.elegido b { color: var(--amarillo); }
+.ritmo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
+.ritmo input { width: 68px; text-align: center; }
+.rotulo-campo { display: block; font-size: 10px; color: var(--tenue); text-transform: uppercase; margin: 0 0 8px; }
+details > summary { cursor: pointer; padding: 10px 0; font-size: 12px; color: var(--cian); text-transform: uppercase; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '+ '; } details[open] > summary::before { content: '- '; }
+.error-suave { font-family: var(--f-datos); font-size: 19px; color: var(--amarillo); margin: 0 0 12px; }
+
+/* tabla del panel de pruebas */
+table.alturas { width: 100%; border-collapse: collapse; font-family: var(--f-datos); font-size: 18px; }
+table.alturas th { font-family: var(--f-interfaz); font-size: 8px; font-weight: 400; color: var(--tenue); text-align: left; padding: 2px 4px; text-transform: uppercase; }
+table.alturas td { padding: 2px 4px; border-top: 2px dotted var(--panel-2); overflow-wrap: anywhere; }
+.parametros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.parametros label { font-size: 10px; color: var(--tenue); }
+.parametros input { margin-top: 5px; }
+
+/* ---- La pregunta del rescate ---- */
+#pregunta {
+  position: fixed; z-index: 11; left: 10px; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom));
+  max-width: 460px; margin: 0 auto; padding: 14px 12px 8px; display: none;
+  background: var(--panel); box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--amarillo);
+}
+#pregunta.abierta { display: block; animation: aparecer .2s steps(3) 1; }
+@keyframes aparecer { 0% { transform: translateY(24px); } 100% { transform: translateY(0); } }
+#pregunta .p-titulo { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--amarillo); text-transform: uppercase; line-height: 1.25; }
+#pregunta .p-globo { margin: 0 0 12px; font-family: var(--f-datos); font-size: 20px; color: var(--tenue); }
+#pregunta .p-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #titulo h1 span, #titulo .parpadeo, #barra .invita, #retrato.cambio { animation: none; }
+  #ventana, #telon { transition-duration: 0s; }
+}

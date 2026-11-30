@@ -1,0 +1,97 @@
+/* GLOBOS — css/escena.css   La escena y lo que flota sobre ella. */
+
+/* ---- La escena ---- */
+#lienzo {
+  position: fixed; left: 0; top: 0; display: block;
+  image-rendering: crisp-edges; image-rendering: pixelated;
+}
+/* líneas de pantalla de tubo, muy suaves */
+#trama {
+  position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.17) 2px, rgba(0,0,0,.17) 3px);
+}
+
+/* ---- Marcador de arcade (arriba) ---- */
+#marcador {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 3;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 6px;
+  padding: calc(9px + env(safe-area-inset-top)) 10px 0;
+  pointer-events: none;
+}
+#marcador .celda {
+  display: flex; align-items: center; gap: 8px; pointer-events: auto;
+  background: none; border: 0; padding: 0; text-align: left; min-width: 0;
+}
+#marcador .centro { flex-direction: column; gap: 0; text-align: center; cursor: default; padding: 0 6px; }
+#marcador .der { justify-content: flex-end; text-align: right; }
+.rotulo { display: block; font-family: var(--f-arcade); font-size: 8px; line-height: 1; white-space: nowrap; }
+.valor {
+  display: block; margin-top: 6px; font-family: var(--f-arcade); font-size: 10px; line-height: 1;
+  color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: clip; max-width: 36vw;
+}
+#retrato {
+  width: 40px; height: 40px; flex: none; background: var(--cielo-bajo);   /* 10×10 píxeles de juego, a 4 px cada uno */
+  image-rendering: crisp-edges; image-rendering: pixelated;
+  box-shadow: 0 0 0 2px var(--linea);
+}
+#retrato.cambio { animation: destello .5s steps(1) 1; }
+@keyframes destello { 0%, 50% { box-shadow: 0 0 0 2px var(--amarillo); } 25%, 75% { box-shadow: 0 0 0 2px var(--linea); } }
+
+/* ---- Pantalla de título (solo cuando no hay globos) ---- */
+#titulo {
+  position: fixed; left: 0; right: 0; top: 17%; z-index: 3;
+  text-align: center; pointer-events: none; padding: 0 8px;
+}
+#titulo h1 {
+  margin: 0; font-family: var(--f-arcade); font-weight: 400; line-height: 1;
+  font-size: clamp(34px, 11.5vw, 88px); letter-spacing: 2px;
+}
+#titulo h1 span { display: inline-block; text-shadow: 4px 4px 0 var(--linea); animation: brinco 1.4s steps(1) infinite; }
+#titulo h1 span:nth-child(1) { color: #FF4D4D; animation-delay: 0s; }
+#titulo h1 span:nth-child(2) { color: #FFD23B; animation-delay: .12s; }
+#titulo h1 span:nth-child(3) { color: #4DE08A; animation-delay: .24s; }
+#titulo h1 span:nth-child(4) { color: #3BD4FF; animation-delay: .36s; }
+#titulo h1 span:nth-child(5) { color: #B57BFF; animation-delay: .48s; }
+#titulo h1 span:nth-child(6) { color: #FF7AC8; animation-delay: .60s; }
+@keyframes brinco { 0% { transform: translateY(0); } 50% { transform: translateY(-8px); } 100% { transform: translateY(0); } }
+#titulo .lema { margin: 22px 0 0; font-family: var(--f-datos); font-size: 22px; color: var(--tenue); letter-spacing: 1px; }
+#titulo .parpadeo { margin: 26px 0 0; font-family: var(--f-arcade); font-size: 10px; color: var(--amarillo); animation: parpadeo 1s steps(1) infinite; }
+#titulo .jugador { margin: 18px 0 0; font-family: var(--f-arcade); font-size: 8px; color: var(--cian); }
+@keyframes parpadeo { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+
+/* ---- Avisos breves y etiqueta del globo señalado ---- */
+#aviso {
+  position: fixed; z-index: 12; left: 50%; top: calc(62px + env(safe-area-inset-top));
+  transform: translateX(-50%); max-width: min(92vw, 440px); text-align: center;
+  background: var(--panel); color: var(--tinta); padding: 8px 12px;
+  font-family: var(--f-datos); font-size: 20px; line-height: 1.15;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--amarillo);
+  display: none; pointer-events: none;
+}
+#aviso.visible { display: block; }
+#etiqueta {
+  position: fixed; z-index: 4; display: none; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, -100%); padding: 3px 6px 4px;
+  background: var(--tinta); color: var(--espacio); font-size: 10px; text-transform: uppercase;
+}
+
+/* ---- Barra inferior ---- */
+#barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
+  height: calc(60px + env(safe-area-inset-bottom));
+  padding: 0 10px env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+#barra > * { pointer-events: auto; }
+#barra .izq { justify-self: start; } #barra .der { justify-self: end; }
+#barra .boton.suave { font-size: 10px; padding: 8px 4px; }
+#barra .invita { animation: invita 1.2s steps(1) infinite; }
+@keyframes invita { 0% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); } 50% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--tinta); } 100% { box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); } }
+
+/* ---- Telón entre pantallas ---- */
+#telon {
+  position: fixed; inset: 0; z-index: 30; background: var(--espacio); pointer-events: none;
+  transform: scaleY(0); transform-origin: top; transition: transform .24s steps(6);
+}
+#telon.cerrado { transform: scaleY(1); pointer-events: auto; }

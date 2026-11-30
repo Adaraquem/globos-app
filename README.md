@@ -2,11 +2,9 @@
 
 Una app donde cada ámbito de tu vida es un globo. Si lo descuidas, se eleva; bajarlo cuesta días de constancia y una paloma.
 
-Todo está en un solo archivo: `index.html`.
-
 ## Cómo abrirla
 
-Doble clic en `index.html`. Se abre en el navegador y funciona. No hay que instalar nada.
+Doble clic en `index.html`. Se abre en el navegador y funciona. No hay que instalar ni compilar nada.
 
 Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro dispositivo, empieza vacía (ver "Copia" más abajo).
 
@@ -28,11 +26,105 @@ Sirve para adelantar el reloj, ver la altura exacta de cada globo, calibrar los 
 
 En el panel de pruebas, **EXPORTAR COPIA** descarga un archivo con todos tus datos e **IMPORTAR COPIA** lo carga. Es la forma de pasar tus globos del computador al celular mientras no exista la sincronización.
 
+---
+
+## Cómo está organizado el código
+
+La app está repartida en varios archivos para que sea fácil encontrar cada cosa. Hay tres lenguajes, cada uno con su lugar:
+
+- **HTML** (`index.html`): qué hay en pantalla y qué archivos se cargan.
+- **CSS** (carpeta `css/`): cómo se ven los paneles, botones y textos.
+- **JavaScript** (carpeta `js/`): cómo funciona todo. El dibujo de la escena también es JavaScript: se pinta píxel a píxel en un lienzo.
+
+```
+globos-app/
+├── index.html                ← estructura y lista de archivos, en orden
+├── css/
+│   ├── base.css              ← colores, tipografías y botones
+│   ├── escena.css            ← lienzo, marcador de arriba, título, barra de abajo
+│   └── paneles.css           ← paneles, formularios, tareas y la pregunta del rescate
+├── js/
+│   │   — Datos y reglas —
+│   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos
+│   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage)
+│   ├── 03-estado.js          ← los datos en memoria y el reloj de la app
+│   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo
+│   ├── 05-sonido.js          ← pitidos de arcade
+│   │   — Escena (el dibujo) —
+│   ├── 06-dibujo.js          ← herramientas: colores, letras de píxeles, líneas
+│   ├── 07-fondo.js           ← el paisaje: cielo, nevado, palmas, guayacanes, suelo
+│   ├── 08-globos.js          ← el globo y su física (viento, rebote, cuerdas)
+│   ├── 09-nino.js            ← el niño y sus cuatro caras
+│   ├── 10-palomas.js         ← las palomas nativas y sus gorros
+│   ├── 11-escena.js          ← arma la escena en cada cuadro y la anima
+│   │   — Interfaz (paneles y botones) —
+│   ├── 12-interfaz.js        ← marcador, barra, ventana, avisos, telón
+│   ├── 13-paneles.js         ← lo que dice cada panel (globo, formulario, archivo)
+│   ├── 14-acciones.js        ← qué hace cada botón, formulario, tecla y toque
+│   ├── 15-pruebas.js         ← el panel de pruebas oculto
+│   └── 16-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
+└── Guia-Estetica-Gemini/     ← imagen de referencia para la estética
+```
+
+### ¿Dónde cambio…?
+
+| Quiero cambiar… | Archivo |
+|---|---|
+| Cuánto sube un globo descuidado, cuántos días cuesta rescatarlo | `js/01-configuracion.js` (`PARAMETROS_POR_DEFECTO`). También se calibra desde el panel de pruebas. |
+| Los colores de los globos | `js/01-configuracion.js` (`PALETA_GLOBOS`) |
+| Las reglas de subida, rescate o racimos | `js/04-mecanica.js` |
+| Dónde se guardan los datos (por ejemplo, conectar Google Tasks) | `js/02-almacenamiento.js` |
+| Los colores del paisaje (cielo, montañas, flores…) | `js/07-fondo.js` (`PAISAJE`) |
+| Los árboles, las plantas o las montañas | `js/07-fondo.js` |
+| Qué tanto rebotan los globos, la fuerza del viento, las cuerdas | `js/08-globos.js` (`FISICA` y `viento`) |
+| El dibujo del niño o sus caras | `js/09-nino.js` (`NINO`, `COLORES_NINO`, `dibujarNino`) |
+| Las palomas o los gorros | `js/10-palomas.js` (`PALOMA_CUERPO`, `ESPECIES_PALOMA`, `GORROS`) |
+| Qué tan fluida es la animación | `js/11-escena.js` (`CUADROS_POR_SEGUNDO`) |
+| Los textos de los paneles | `js/13-paneles.js` |
+| Lo que pasa al tocar un botón | `js/14-acciones.js` |
+| El aspecto de paneles y botones | `css/` |
+
+### Los dibujos están escritos como texto
+
+El niño, las palomas y los gorros son cuadrículas de letras. Cada letra es un píxel de un color y el punto (`.`) es transparente. Por ejemplo, en `js/09-nino.js`:
+
+```js
+'.SS............SS.',   // S = manos
+'KKKK..........KKKK',   // K = puños del buzo
+'TTTt..HHHHHH..tTTT',   // T = buzo, H = pelo
+```
+
+Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dibujo deben tener el mismo largo, y debajo de cada dibujo está la lista que dice qué color es cada letra.
+
+### Reglas para no romper nada
+
+1. **El orden de los archivos importa.** `index.html` los carga de arriba abajo, y un archivo puede usar lo que definen los de arriba. `16-arranque.js` va siempre al final.
+2. **Si creas un archivo nuevo**, agrégalo en `index.html` con una línea `<script src="js/…"></script>` en el lugar que le toca.
+3. **Si la app queda en blanco**, abre la consola del navegador (F12, pestaña *Console*). Un error como `X is not defined` casi siempre quiere decir que falta un archivo en `index.html` o que está en un orden equivocado.
+4. **Son scripts normales, no "módulos".** Así la app funciona con doble clic, sin servidor. No hace falta (ni conviene) cambiarlos a `type="module"`.
+
+### Dónde quedan tus datos
+
+Los globos, tareas y ajustes **no** se guardan en esta carpeta. Se guardan en el navegador, en su `localStorage`, con nombres que empiezan por `globos.v1.`. Para verlos, abre la app, presiona F12 y entra a *Application → Local storage*. Si subes el código a GitHub, tus datos no van incluidos.
+
+---
+
+## La escena
+
+Inspirada en la imagen de `Guia-Estetica-Gemini/`, con toques colombianos:
+
+- **El paisaje**: la cordillera con un nevado, **palmas de cera del Quindío** (el árbol nacional), un **guayacán amarillo** y un **guayacán rosado (ocobo)** en flor, **frailejones** y **heliconias**. Caen pétalos con el viento, y hay luciérnagas, nubes y estrellas.
+- **El niño**: moreno, de rasgos indígenas, con pelo negro liso y flequillo. Lleva ropa ancha: buzo amarillo, pantalón azul y tenis rojos, más una **mochila wayuu**.
+- **Las palomas**: tres especies nativas, la **torcaza**, la **collareja** y la **tortolita**. Cada una lleva un gorro **rasta** o un gorro con **hoja de marihuana**, y cada globo tiene siempre la misma paloma.
+- **La física**: cada globo busca su sitio con un resorte y el viento lo mece, más cuanto más alto está. El **caucho rebota** (oscila un poco antes de quedarse quieto) y el **vidrio no** (llega y se queda), igual que en la mecánica del juego. Las cuerdas son de verdad: cuelgan, se mecen y se tensan, y el globo se inclina hacia donde lo jala su cuerda.
+
+Regla de la casa, que se mantiene: colores planos, sin degradados. El paso entre dos colores se hace con un tramado de píxeles.
+
 ## De dónde sale el diseño
 
 El diseño vive en el wiki (`../LLM_Wiki`). Regla: todo cambio de diseño pasa primero por el wiki y después llega aquí.
 
 ## Lo que todavía no hace
 
-- No se conecta con Google Tasks. El código deja preparado el lugar (`AlmacenGoogleTasks`), sin construir.
+- No se conecta con Google Tasks. El código deja preparado el lugar (`AlmacenGoogleTasks` en `js/02-almacenamiento.js`), sin construir.
 - No sincroniza entre dispositivos.

@@ -1,0 +1,54 @@
+/* GLOBOS — css/base.css   Colores, tipografías, botones. */
+
+/* ===========================================================================
+   A. ESTILOS
+   Regla de la casa: colores planos, sin degradados, sin esquinas redondas.
+   =========================================================================== */
+:root {
+  --espacio: #07071A;      /* cielo alto, casi negro */
+  --cielo-medio: #0E0E2C;
+  --cielo-bajo: #171748;
+  --panel: #0B0B1E;        /* fondo de los paneles */
+  --panel-2: #17173F;
+  --linea: #2E2E78;
+  --tinta: #F2F0FF;        /* texto */
+  --tenue: #9A9AC8;        /* texto secundario */
+  --amarillo: #FFD23B;
+  --cian: #3BD4FF;
+  --rosa: #FF7AC8;
+  --verde: #4DE08A;
+  --rojo: #FF4D4D;
+  --f-arcade: 'Press Start 2P', 'Silkscreen', 'Courier New', monospace;   /* solo rótulos de 1 a 3 palabras */
+  --f-interfaz: 'Silkscreen', 'Courier New', monospace;                    /* botones y títulos */
+  --f-datos: 'VT323', 'Courier New', monospace;                            /* números y textos cortos */
+  --f-lectura: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;   /* párrafos largos */
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+  background: var(--espacio); color: var(--tinta);
+}
+body {
+  font-family: var(--f-interfaz); font-size: 12px;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; }
+.oculto { display: none !important; }
+.c-cian { color: var(--cian); } .c-amarillo { color: var(--amarillo); }
+.c-rosa { color: var(--rosa); } .c-verde { color: var(--verde); }
+.tenue { color: var(--tenue); }
+
+/* ---- Botones ---- */
+.boton {
+  font-family: var(--f-interfaz); font-size: 12px; text-transform: uppercase; line-height: 1.1;
+  min-height: 40px; padding: 8px 12px; border: 0; cursor: pointer;
+  color: var(--tinta); background: var(--panel-2); box-shadow: 0 0 0 2px var(--linea);
+}
+.boton:active { transform: translateY(2px); }
+.boton:focus-visible, .casilla:focus-visible, .muestra:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px; }
+.boton.principal { background: var(--amarillo); color: var(--espacio); font-weight: 700; box-shadow: 0 0 0 2px var(--espacio), 0 0 0 4px var(--amarillo); }
+.boton.suave { background: transparent; color: var(--tenue); box-shadow: none; }
+.boton.mini { min-height: 30px; padding: 4px 8px; }
+.boton.cerrar { min-width: 40px; background: transparent; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+.enlace { background: none; border: 0; padding: 8px 4px; cursor: pointer; font-family: var(--f-datos); font-size: 20px; color: var(--tenue); text-decoration: underline; }
