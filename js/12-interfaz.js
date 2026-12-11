@@ -13,6 +13,7 @@ let vista = null;              // qué panel está abierto: { tipo, id, ... } o 
 let motivoPendiente = null;    // rescate por el que se está preguntando el motivo
 let temporizadorAviso = null;
 let arrancado = false;
+const alRefrescar = [];         // otras pantallas que también se repintan (p. ej. rachas)
 
 function avisar(texto, ms) {
   const caja = $('aviso');
@@ -73,6 +74,7 @@ function refrescar() {
   pintarBarra();
   $('titulo').classList.toggle('oculto', estado.globos.some((g) => g.estadoGlobo === 'activo'));
   if (vista) pintarVentana();
+  for (const repintar of alRefrescar) repintar();
 }
 
 /* --- Ventana --- */

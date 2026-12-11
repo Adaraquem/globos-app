@@ -1,4 +1,4 @@
-/* GLOBOS — js/16-arranque.js   (el orden de carga está en index.html)
+/* GLOBOS — js/17-arranque.js   (el orden de carga está en index.html)
    Arranque: carga los datos y pone a andar la escena. */
 'use strict';
 
@@ -16,9 +16,18 @@ async function arrancar() {
   const guardados = await almacen.leerAjustes();
   Object.assign(estado.ajustes, guardados);
   estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, guardados.parametros || {});
-  estado.globos = (await almacen.leerGlobos()).map(normalizarGlobo);
+  const guardadosGlobos = await almacen.leerGlobos();
+  const sinDiario = guardadosGlobos.filter((g) => !g.diario).map((g) => g.id);   // de antes de la bitácora
+  estado.globos = guardadosGlobos.map(normalizarGlobo);
   estado.acciones = await almacen.leerAcciones();
   estado.rescates = await almacen.leerRescates();
+
+  // Una sola vez: los días que vivieron antes de la bitácora se reconstruyen con sus tareas.
+  for (const id of sinDiario) {
+    const g = buscarGlobo(id);
+    reconstruirDiario(g);
+    almacen.guardarGlobo(g);
+  }
 
   // Se recuerdan las alturas de antes para que los globos se VEAN subir al abrir la app
   const previas = {};

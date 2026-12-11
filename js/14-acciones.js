@@ -70,6 +70,7 @@ const acciones = {
       if (v && sobreElGlobo) { v.brinco = escena.tiempo; textoFlotante('+1', sobreElGlobo[0], sobreElGlobo[1], '#4DE08A'); }
       refrescar();
       if (rescateActivo(globo)) avisar('Hoy ya contó. La paloma avanza un tramo por día, no por tarea.');
+      else if (resultado.vuelve) avisar('«' + accion.titulo + '» vuelve ' + (diasEntre(hoy(), resultado.vuelve) === 1 ? 'mañana.' : 'el ' + fechaCorta(resultado.vuelve) + '.'));
     }
   },
   desmarcar(el) {
@@ -93,7 +94,7 @@ const acciones = {
     const accion = estado.acciones.find((a) => a.id === el.dataset.id);
     const globo = accion && buscarGlobo(accion.globoId);
     if (!globo) return;
-    crearAccion(globo, accion.titulo);
+    crearAccion(globo, accion.titulo, accion.repite);
     sonido.toque();
     refrescar();
     const cuerpo = ventana.querySelector('.v-cuerpo');
@@ -162,13 +163,22 @@ const acciones = {
   },
 };
 
+// Lee el campo "Se repite" de un formulario de tarea
+function leerRepeticion(form) {
+  const valor = form.elements.repite ? form.elements.repite.value : '';
+  if (!valor) return null;
+  if (valor === 'otro') return normalizarRepeticion({ cada: form.elements.cada.value, unidad: form.elements.unidad.value });
+  const partes = valor.split('-');
+  return normalizarRepeticion({ unidad: partes[0], cada: partes[1] });
+}
+
 /* --- Lo que hace cada formulario al enviarse --- */
 const formularios = {
   'nueva-tarea'(form) {
     const globo = buscarGlobo(form.dataset.id);
     const titulo = form.elements.titulo.value.trim();
     if (!globo || !titulo) return;
-    crearAccion(globo, titulo);
+    crearAccion(globo, titulo, leerRepeticion(form));
     sonido.toque();
     refrescar();
     const campo = ventana.querySelector('[data-form="nueva-tarea"] input');
@@ -181,6 +191,9 @@ const formularios = {
     accion.titulo = titulo;
     accion.nota = form.elements.nota.value.trim();
     accion.vence = form.elements.vence.value || null;
+    accion.repite = leerRepeticion(form);
+    if (accion.repite) accion.serie = accion.serie || accion.id;
+    else delete accion.serie;
     almacen.guardarAccion(accion);
     if (vista) vista.tareaAbierta = null;
     sonido.toque();
@@ -269,7 +282,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (!el.dataset) return;
-  if (el.dataset.deslizador === 'compensacion') {
+  if (el.dataset.repite !== undefined) {
+    // "Otro…" muestra los campos para escribir cada cuánto
+    const otro = el.closest('form').querySelector('.repite-otro');
+    if (otro) otro.classList.toggle('oculto', el.value !== 'otro');
+    if (el.value === 'otro' && otro) otro.querySelector('input').focus();
+  } else if (el.dataset.deslizador === 'compensacion') {
     const g = buscarGlobo(el.dataset.id);
     if (g) { almacen.guardarGlobo(g); sonido.toque(); }
   } else if (el.dataset.parametro) {

@@ -13,8 +13,10 @@ Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro d
 - **+ NUEVO GLOBO** crea un globo. Basta con el nombre.
 - **Tocar un globo** lo abre: primero sus tareas, luego su estado y su historial.
 - **Completar una tarea** es lo único que cuenta como atender un globo. Abrirlo no cuenta.
+- **Tareas que se repiten**: al crear una tarea (o al editarla) se elige en **SE REPITE** cada cuánto vuelve: cada día, cada 2 o 3 días, cada semana, cada 2 semanas, cada mes, u **Otro…** para escribir cuántos días, semanas o meses. Al completarla aparece sola la siguiente, contada desde el día en que la hiciste; mientras le llega el turno espera en **VUELVEN PRONTO** y no se puede marcar. Para dejar de repetirla, ábrela y elige "No se repite", o **QUITAR**.
+- **Rachas** (el botón de cuadritos, arriba a la derecha, o la tecla `R`): una rejilla por globo con los días que pasó en tu mano. Cada columna es una semana y cada casilla un día. Grande y de su color: en la mano. Más pequeña y apagada: elevado, como se ve el globo lejos en el cielo. Un puntito: ese día no estaba. El píxel claro en la esquina marca los días en que completaste una tarea. Toca un día para ver qué pasó.
 - **Un racimo** (globo con hijos) se abre como una pantalla propia. `< VOLVER` regresa.
-- Con teclado: flechas para elegir globo, Enter para abrirlo, `N` para uno nuevo, Esc para cerrar.
+- Con teclado: flechas para elegir globo, Enter para abrirlo, `N` para uno nuevo, `R` para las rachas, Esc para cerrar.
 
 ## Panel de pruebas (oculto)
 
@@ -42,13 +44,14 @@ globos-app/
 ├── css/
 │   ├── base.css              ← colores, tipografías y botones
 │   ├── escena.css            ← lienzo, marcador de arriba, título, barra de abajo
-│   └── paneles.css           ← paneles, formularios, tareas y la pregunta del rescate
+│   ├── paneles.css           ← paneles, formularios, tareas y la pregunta del rescate
+│   └── rachas.css            ← la pantalla de rachas
 ├── js/
 │   │   — Datos y reglas —
-│   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos
+│   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos, opciones de repetición
 │   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage)
 │   ├── 03-estado.js          ← los datos en memoria y el reloj de la app
-│   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo
+│   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo, bitácora, tareas que se repiten
 │   ├── 05-sonido.js          ← pitidos de arcade
 │   │   — Escena (el dibujo) —
 │   ├── 06-dibujo.js          ← herramientas: colores, letras de píxeles, líneas
@@ -62,7 +65,8 @@ globos-app/
 │   ├── 13-paneles.js         ← lo que dice cada panel (globo, formulario, archivo)
 │   ├── 14-acciones.js        ← qué hace cada botón, formulario, tecla y toque
 │   ├── 15-pruebas.js         ← el panel de pruebas oculto
-│   └── 16-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
+│   ├── 16-rachas.js          ← la pantalla de rachas (los días en la mano)
+│   └── 17-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
 └── Guia-Estetica-Gemini/     ← imagen de referencia para la estética
 ```
 
@@ -81,6 +85,9 @@ globos-app/
 | Las palomas o los gorros | `js/10-palomas.js` (`PALOMA_CUERPO`, `ESPECIES_PALOMA`, `GORROS`) |
 | Qué tan fluida es la animación | `js/11-escena.js` (`CUADROS_POR_SEGUNDO`) |
 | Los textos de los paneles | `js/13-paneles.js` |
+| Las opciones de "Se repite" de las tareas | `js/01-configuracion.js` (`OPCIONES_REPETICION`) |
+| Cómo se repite una tarea (cuándo vuelve, qué pasa al desmarcarla) | `js/04-mecanica.js` ("Tareas que se repiten") |
+| La pantalla de rachas: rejilla, racha, resumen | `js/16-rachas.js` (dibujo) y `css/rachas.css` (aspecto) |
 | Lo que pasa al tocar un botón | `js/14-acciones.js` |
 | El aspecto de paneles y botones | `css/` |
 
@@ -98,14 +105,14 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 
 ### Reglas para no romper nada
 
-1. **El orden de los archivos importa.** `index.html` los carga de arriba abajo, y un archivo puede usar lo que definen los de arriba. `16-arranque.js` va siempre al final.
+1. **El orden de los archivos importa.** `index.html` los carga de arriba abajo, y un archivo puede usar lo que definen los de arriba. `17-arranque.js` va siempre al final.
 2. **Si creas un archivo nuevo**, agrégalo en `index.html` con una línea `<script src="js/…"></script>` en el lugar que le toca.
 3. **Si la app queda en blanco**, abre la consola del navegador (F12, pestaña *Console*). Un error como `X is not defined` casi siempre quiere decir que falta un archivo en `index.html` o que está en un orden equivocado.
 4. **Son scripts normales, no "módulos".** Así la app funciona con doble clic, sin servidor. No hace falta (ni conviene) cambiarlos a `type="module"`.
 
 ### Dónde quedan tus datos
 
-Los globos, tareas y ajustes **no** se guardan en esta carpeta. Se guardan en el navegador, en su `localStorage`, con nombres que empiezan por `globos.v1.`. Para verlos, abre la app, presiona F12 y entra a *Application → Local storage*. Si subes el código a GitHub, tus datos no van incluidos.
+Los globos, tareas y ajustes **no** se guardan en esta carpeta. Cada globo guarda además su **bitácora** (`diario`): la altura con que terminó cada día, que es lo que dibuja la pantalla de rachas. Los globos que ya existían antes de la bitácora la reconstruyen solos, una vez, repitiendo la mecánica con las tareas guardadas. Se guardan en el navegador, en su `localStorage`, con nombres que empiezan por `globos.v1.`. Para verlos, abre la app, presiona F12 y entra a *Application → Local storage*. Si subes el código a GitHub, tus datos no van incluidos.
 
 ---
 

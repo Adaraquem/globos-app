@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/escena.css">
 <link rel="stylesheet" href="css/paneles.css">
+<link rel="stylesheet" href="css/rachas.css">
 </head>
 
 <body>
@@ -48,6 +49,13 @@
   </button>
   <div class="celda der">
     <div><span class="rotulo c-rosa">PALOMAS</span><span class="valor" id="m-palomas">00</span></div>
+    <button id="boton-rachas" data-accion="rachas" title="Rachas (R)" aria-label="Rachas: los días que cada globo pasó en tu mano">
+      <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="1" width="2" height="2" fill="#4DE08A"/><rect x="4" y="1" width="2" height="2" fill="#4DE08A"/><rect x="7.5" y="1.5" width="1" height="1" fill="#2E7A5C"/>
+        <rect x="1" y="4" width="2" height="2" fill="#FFD23B"/><rect x="4.5" y="4.5" width="1" height="1" fill="#8A7A3C"/><rect x="7" y="4" width="2" height="2" fill="#FFD23B"/>
+        <rect x="1" y="7" width="2" height="2" fill="#FF7AC8"/><rect x="4" y="7" width="2" height="2" fill="#FF7AC8"/><rect x="7" y="7" width="2" height="2" fill="#FF7AC8"/>
+      </svg>
+    </button>
   </div>
 </header>
 
@@ -63,6 +71,7 @@
 <nav id="barra" aria-label="Acciones"></nav>
 <section id="ventana" role="dialog" aria-label="Panel"></section>
 <section id="pregunta" role="dialog" aria-label="Pregunta"></section>
+<section id="rachas" role="dialog" aria-label="Rachas"></section>
 <div id="telon" class="cerrado" aria-hidden="true"></div>
 <input type="file" id="archivo-importar" accept="application/json,.json" hidden>
 
@@ -90,7 +99,8 @@
 <script src="js/13-paneles.js"></script>
 <script src="js/14-acciones.js"></script>
 <script src="js/15-pruebas.js"></script>
+<script src="js/16-rachas.js"></script>
 <!-- Siempre el último: pone todo a andar -->
-<script src="js/16-arranque.js"></script>
+<script src="js/17-arranque.js"></script>
 </body>
 </html>

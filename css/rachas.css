@@ -1,0 +1,114 @@
+/* GLOBOS — css/rachas.css   La pantalla de rachas (los días en la mano). */
+
+/* ---- La pantalla: tapa el cielo, pero las líneas de tubo siguen encima ---- */
+#rachas {
+  position: fixed; inset: 0; z-index: 1;
+  display: none; flex-direction: column;
+  background: var(--espacio);
+}
+#rachas.abierta { display: flex; }
+.en-rachas #marcador, .en-rachas #barra, .en-rachas #titulo, .en-rachas #etiqueta { visibility: hidden; }
+
+.r-cabeza {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  border-bottom: 3px solid var(--panel-2);
+}
+.r-cabeza .boton { justify-self: start; }
+.r-titulo { margin: 0; font-family: var(--f-arcade); font-weight: 400; font-size: clamp(16px, 5vw, 24px); line-height: 1; letter-spacing: 2px; }
+.r-titulo span { display: inline-block; text-shadow: 3px 3px 0 var(--linea); }
+
+.r-cuerpo {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 12px calc(28px + env(safe-area-inset-bottom));
+  scrollbar-width: thin; scrollbar-color: var(--linea) var(--espacio);
+}
+.r-cuerpo > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.r-lema { margin-top: 14px; margin-bottom: 16px; text-align: center; font-family: var(--f-datos); font-size: 20px; line-height: 1.1; color: var(--tenue); letter-spacing: 1px; }
+.r-vacio { margin-top: 48px; text-align: center; font-family: var(--f-datos); font-size: 22px; }
+.r-vacio p { margin: 0 0 8px; }
+
+/* ---- Resumen: tres casillas de marcador ---- */
+.r-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.r-cifra { min-width: 0; padding: 10px 6px 8px; text-align: center; background: var(--panel); box-shadow: 0 0 0 2px var(--linea); }
+.r-cifra .rotulo { white-space: normal; line-height: 1.4; }
+.r-cifra .valor { max-width: none; margin-top: 6px; font-size: 16px; }
+.r-quien { display: block; margin-top: 6px; font-family: var(--f-datos); font-size: 17px; line-height: 1; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+
+/* ---- Una tarjeta por globo ---- */
+.r-tarjeta {
+  margin-bottom: 18px; padding: 10px 12px 10px;
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--linea);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px color-mix(in srgb, var(--c) 42%, var(--panel));
+}
+.r-tarjeta.hijo { margin-left: 20px; }
+.r-tcabeza { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.r-tcabeza .icono-globo { image-rendering: crisp-edges; image-rendering: pixelated; }
+.r-nombre {
+  flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; cursor: pointer; text-align: left;
+  font-family: var(--f-interfaz); font-size: 13px; font-weight: 700; line-height: 1.15; color: var(--tinta);
+  text-transform: uppercase; overflow-wrap: anywhere;
+}
+.r-nombre:hover { color: var(--c); }
+.r-nombre:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 2px; }
+.r-nombre .migas { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 400; color: var(--tenue); }
+.r-etiqueta { font-size: 9px; font-weight: 400; color: var(--tenue); }
+.r-racha { flex: none; text-align: right; }
+.r-racha .rotulo { color: var(--c); }
+.r-racha .valor { margin-top: 6px; font-size: 14px; }
+.r-racha .valor small { margin-left: 6px; font-family: var(--f-datos); font-size: 18px; color: var(--tenue); }
+.r-racha.cero .valor { color: var(--tenue); }
+
+/* ---- La rejilla: columnas = semanas, filas = días (lunes arriba) ---- */
+.r-rejilla { display: flex; gap: 4px; }
+.r-dias {
+  flex: none; width: 14px; display: grid; grid-template-rows: repeat(7, var(--casilla)); row-gap: var(--hueco);
+  padding-top: calc(14px + var(--hueco));
+  font-family: var(--f-interfaz); font-size: 8px; line-height: var(--casilla); color: var(--tenue);
+}
+.r-desliza {
+  flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 0 2px 2px 0;
+  scrollbar-width: thin; scrollbar-color: var(--linea) var(--panel);
+}
+.r-meses {
+  display: grid; grid-template-columns: repeat(var(--semanas), var(--casilla)); column-gap: var(--hueco);
+  width: max-content; height: 14px; margin-bottom: var(--hueco);
+  font-family: var(--f-interfaz); font-size: 8px; line-height: 14px; color: var(--tenue); white-space: nowrap;
+}
+.r-meses span { grid-row: 1; }
+.r-casillas {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--casilla));
+  grid-auto-columns: var(--casilla); gap: var(--hueco); width: max-content; padding: 1px 0 1px 1px;
+}
+
+/* Cada casilla: el cuadro de adentro se achica y se apaga con la altura, como el globo en el cielo */
+.r-casillas i, .r-muestra i { position: relative; display: block; width: var(--casilla, 12px); height: var(--casilla, 12px); }
+.r-casillas i { cursor: pointer; }
+.r-casillas i::before, .r-muestra i::before { content: ''; position: absolute; inset: 0; background: var(--k); }
+.r-casillas i.n1::before, .r-muestra i.n1::before { inset: var(--i1, 1px); }
+.r-casillas i.n2::before, .r-muestra i.n2::before { inset: var(--i2, 2px); }
+.r-casillas i.n3::before, .r-muestra i.n3::before { inset: var(--i3, 3px); }
+.r-casillas i.n4::before, .r-muestra i.n4::before { inset: var(--i4, 4px); }
+.r-casillas i.n5::before, .r-muestra i.n5::before { inset: var(--i5, 5px); background: var(--linea); }
+.r-casillas i.f { cursor: default; }
+.r-casillas i.f::before { display: none; }
+/* tarea hecha: un píxel claro en la esquina de arriba a la derecha */
+.r-casillas i.t::after, .r-muestra i.t::after { content: ''; position: absolute; right: 0; top: 0; width: 2px; height: 2px; background: var(--tinta); box-shadow: 0 0 0 1px var(--panel); }
+.r-casillas i.hoy, .r-muestra i.hoy { outline: 1px solid var(--tinta); outline-offset: 1px; }
+.r-casillas i:not(.f):hover { outline: 1px solid var(--tenue); outline-offset: 1px; }
+.r-casillas i.sel, .r-casillas i.sel:hover { z-index: 1; outline: 2px solid var(--amarillo); outline-offset: 1px; }
+
+.r-cifras { margin: 8px 0 0 18px; font-family: var(--f-datos); font-size: 17px; line-height: 1.1; color: var(--tenue); }
+.r-detalle { margin: 4px 0 0 18px; font-family: var(--f-datos); font-size: 19px; line-height: 1.1; color: var(--amarillo); }
+
+/* ---- Leyenda ---- */
+.r-leyenda { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
+.r-muestra { display: flex; align-items: center; gap: 8px; }
+.r-explica { margin-top: 14px; font-family: var(--f-lectura); font-size: 13px; line-height: 1.5; color: var(--tenue); }
+
+@media (max-width: 420px) {
+  .r-tarjeta { padding-left: 10px; padding-right: 10px; }
+  .r-tarjeta.hijo { margin-left: 12px; }
+  .r-cifra .valor { font-size: 13px; }
+}

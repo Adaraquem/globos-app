@@ -21,7 +21,9 @@
          A Google Tasks  → las tareas: título, nota, fecha y si está completada.
                            Cada globo corresponde a una lista, por IDENTIFICADOR.
          Solo en la app  → globos, alturas, materiales, periodicidades,
-                           jerarquía, rescates y motivos.
+                           jerarquía, rescates, motivos, la bitácora de cada
+                           día (globo.diario) y cada cuánto se repite una
+                           tarea (accion.repite, accion.serie).
      Google no sabe nada de palomas: esa es la frontera.
    --------------------------------------------------------------------------- */
 const AlmacenLocal = {

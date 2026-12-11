@@ -30,6 +30,20 @@ const MOTIVOS = {
   'dejo-de-importarme': 'Dejó de importarme',
 };
 const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const DIAS_SEMANA = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];   // la semana empieza el lunes
+
+// Cada cuánto se repite una tarea. El valor es "unidad-cantidad"; "otro" deja escribirlo.
+const UNIDADES_REPETICION = { dia: ['día', 'días'], semana: ['semana', 'semanas'], mes: ['mes', 'meses'] };
+const OPCIONES_REPETICION = [
+  ['', 'No se repite'],
+  ['dia-1', 'Cada día'],
+  ['dia-2', 'Cada 2 días'],
+  ['dia-3', 'Cada 3 días'],
+  ['semana-1', 'Cada semana'],
+  ['semana-2', 'Cada 2 semanas'],
+  ['mes-1', 'Cada mes'],
+  ['otro', 'Otro…'],
+];
 
 /* Utilidades pequeñas */
 const $ = (id) => document.getElementById(id);

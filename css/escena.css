@@ -35,6 +35,14 @@
   box-shadow: 0 0 0 2px var(--linea);
 }
 #retrato.cambio { animation: destello .5s steps(1) 1; }
+/* el botón de rachas: del mismo tamaño que el retrato, para que el marcador quede parejo */
+#boton-rachas {
+  width: 40px; height: 40px; flex: none; padding: 0; border: 0; cursor: pointer;
+  background: var(--cielo-bajo); box-shadow: 0 0 0 2px var(--linea);
+}
+#boton-rachas svg { display: block; width: 40px; height: 40px; }
+#boton-rachas:hover, #boton-rachas:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--amarillo); }
+#boton-rachas:active { transform: translateY(2px); }
 @keyframes destello { 0%, 50% { box-shadow: 0 0 0 2px var(--amarillo); } 25%, 75% { box-shadow: 0 0 0 2px var(--linea); } }
 
 /* ---- Pantalla de título (solo cuando no hay globos) ---- */

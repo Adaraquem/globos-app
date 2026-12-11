@@ -6,7 +6,25 @@
 function formNuevaTarea(g) {
   return '<form class="nueva-tarea" data-form="nueva-tarea" data-id="' + g.id + '">' +
     '<input type="text" name="titulo" placeholder="Nueva tarea…" maxlength="140" autocomplete="off" enterkeyhint="done" aria-label="Nueva tarea">' +
-    '<button class="boton" aria-label="Añadir tarea">+</button></form>';
+    '<button class="boton" aria-label="Añadir tarea">+</button>' + campoRepeticion(null) + '</form>';
+}
+// "Se repite": una lista corta y, si se elige "Otro…", cada cuántos días, semanas o meses.
+function claveRepeticion(rep) {
+  if (!rep) return '';
+  const clave = rep.unidad + '-' + rep.cada;
+  return OPCIONES_REPETICION.some((o) => o[0] === clave) ? clave : 'otro';
+}
+function campoRepeticion(rep) {
+  const clave = claveRepeticion(rep), otro = clave === 'otro';
+  return '<label class="repite"><span>Se repite</span><select name="repite" data-repite aria-label="Se repite">' +
+    OPCIONES_REPETICION.map((o) => '<option value="' + o[0] + '"' + (o[0] === clave ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+    '<div class="repite-otro' + (otro ? '' : ' oculto') + '"><span>Cada</span>' +
+    '<input type="number" name="cada" min="1" max="365" value="' + (otro ? rep.cada : 4) + '" aria-label="Cada cuánto">' +
+    '<select name="unidad" aria-label="Unidad">' + Object.keys(UNIDADES_REPETICION).map((u) =>
+      '<option value="' + u + '"' + (otro && rep.unidad === u ? ' selected' : '') + '>' + UNIDADES_REPETICION[u][1] + '</option>').join('') + '</select></div>';
+}
+function htmlRepite(a) {
+  return a.repite ? '<span class="t-repite"><i class="icono-repite" aria-hidden="true"></i>' + textoRepeticion(a.repite) + '</span>' : '';
 }
 function ordenDeTareas(a, b) {
   if (a.vence && b.vence && a.vence !== b.vence) return a.vence < b.vence ? -1 : 1;
@@ -20,25 +38,37 @@ function htmlTarea(a, v) {
       '<input type="text" name="titulo" value="' + escapar(a.titulo) + '" maxlength="140" required aria-label="Título">' +
       '<textarea name="nota" rows="2" placeholder="Nota (opcional)" aria-label="Nota">' + escapar(a.nota || '') + '</textarea>' +
       '<label class="en-linea">PARA EL <input type="date" name="vence" value="' + (a.vence || '') + '"></label>' +
+      campoRepeticion(a.repite) +
       '<div class="botones" style="margin-top:2px"><button class="boton principal">GUARDAR</button>' +
       '<button type="button" class="boton" data-accion="quitar-tarea" data-id="' + a.id + '">QUITAR</button>' +
       '<button type="button" class="boton suave" data-accion="abrir-tarea" data-id="">CANCELAR</button></div></form>';
   }
+  const titulo = '<div class="t-titulo" data-accion="abrir-tarea" data-id="' + a.id + '">' + escapar(a.titulo) + htmlRepite(a) +
+    (a.nota ? '<span class="t-nota">' + escapar(a.nota) + '</span>' : '') + '</div>';
+  if (enEspera(a)) {
+    // Todavía no le toca: se ve, pero no se puede marcar.
+    const cuando = diasEntre(hoy(), a.vence) === 1 ? 'MAÑANA' : fechaCorta(a.vence);
+    return '<div class="tarea espera"><span class="casilla espera" aria-hidden="true"></span>' + titulo + '<span class="t-vence">' + cuando + '</span></div>';
+  }
   const vence = a.vence ? '<span class="t-vence">' + (numeroDeDia(a.vence) < numeroDeDia(hoy()) ? 'ERA ' : '') + fechaCorta(a.vence) + '</span>' : '<span></span>';
   return '<div class="tarea"><button class="casilla" data-accion="marcar" data-id="' + a.id + '" aria-label="Completar: ' + escapar(a.titulo) + '"></button>' +
-    '<div class="t-titulo" data-accion="abrir-tarea" data-id="' + a.id + '">' + escapar(a.titulo) +
-    (a.nota ? '<span class="t-nota">' + escapar(a.nota) + '</span>' : '') + '</div>' + vence + '</div>';
+    titulo + vence + '</div>';
 }
 function bloqueTareas(g, v, titulo) {
   const dia = hoy();
   const pendientes = accionesDe(g).filter((a) => a.estado === 'pendiente').sort(ordenDeTareas);
+  const paraHoy = pendientes.filter((a) => !enEspera(a)), luego = pendientes.filter(enEspera);
   const hechasHoy = accionesDe(g).filter((a) => a.estado === 'completada' && diaDeAccion(a) === dia);
   let html = '<div class="bloque"><h3>' + titulo + '</h3>';
-  if (!pendientes.length && !hechasHoy.length) html += '<p class="dato tenue">Sin tareas pendientes. Escribe una abajo.</p>';
-  for (const a of pendientes) html += htmlTarea(a, v);
+  if (!paraHoy.length && !hechasHoy.length) html += '<p class="dato tenue">' + (luego.length ? 'Nada pendiente por hoy.' : 'Sin tareas pendientes. Escribe una abajo.') + '</p>';
+  for (const a of paraHoy) html += htmlTarea(a, v);
   for (const a of hechasHoy) {
     html += '<div class="tarea hecha"><button class="casilla hecha" data-accion="desmarcar" data-id="' + a.id + '" aria-label="Desmarcar: ' + escapar(a.titulo) + '"></button>' +
-      '<div class="t-titulo">' + escapar(a.titulo) + '</div><span class="t-vence">HOY</span></div>';
+      '<div class="t-titulo">' + escapar(a.titulo) + htmlRepite(a) + '</div><span class="t-vence">HOY</span></div>';
+  }
+  if (luego.length) {
+    html += '<span class="rotulo-campo espera-rotulo">Vuelven pronto</span>';
+    for (const a of luego) html += htmlTarea(a, v);
   }
   return html + formNuevaTarea(g) + '</div>';
 }
@@ -112,7 +142,7 @@ function bloqueHistorial(g) {
     html += '<span class="rotulo-campo">Últimas veces que lo tocaste</span>';
     for (const a of hechas) {
       html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(diaDeAccion(a)) + '</span><span class="dato">' + escapar(a.titulo) + '</span>' +
-        (g.estadoGlobo === 'activo' ? '<button class="boton mini" data-accion="repetir" data-id="' + a.id + '" title="Volver a ponerla como pendiente" aria-label="Repetir: ' + escapar(a.titulo) + '">OTRA VEZ</button>' : '<span></span>') + '</div>';
+        (g.estadoGlobo === 'activo' && !serieViva(a) ? '<button class="boton mini" data-accion="repetir" data-id="' + a.id + '" title="Volver a ponerla como pendiente" aria-label="Repetir: ' + escapar(a.titulo) + '">OTRA VEZ</button>' : '<span></span>') + '</div>';
     }
   }
   if (rescates.length) {
