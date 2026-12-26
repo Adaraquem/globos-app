@@ -1,5 +1,5 @@
 /* GLOBOS — pruebas/02-referencia.js
-   GENERADO con el código de antes de la fase 1 del backend (commit 6cb0455):
+   GENERADO con el código de antes de la fase 1 del backend (commit e529162):
    cómo terminan cinco vidas al azar de 150 pasos. No se edita a mano. Cada foto es
    "día altura altura…"; p1/3 = paloma, 1 de 3 días; s = soltado. */
 'use strict';

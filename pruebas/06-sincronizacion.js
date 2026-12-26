@@ -79,8 +79,11 @@ async function abrirEnB() {
 
 grupo('Sincronización');
 prueba('sin nube configurada no se anota nada por subir', async () => {
-  atender(crearGlobo({ nombre: 'A' })); await almacen.terminar();
-  igual([nube.disponible(), AlmacenSincronizado.vinculado(), AlmacenSincronizado.pendientes(), localStorage.getItem('globos.v2.nube')], [false, false, 0, null]);
+  nube.datos = () => null;      // aunque NUBES ya tenga un servidor
+  try {
+    atender(crearGlobo({ nombre: 'A' })); await almacen.terminar();
+    igual([nube.disponible(), AlmacenSincronizado.vinculado(), AlmacenSincronizado.pendientes(), localStorage.getItem('globos.v2.nube')], [false, false, 0, null]);
+  } finally { nube.datos = nubeReal.datos; }
 });
 conNube('un globo creado en un dispositivo aparece en el otro al abrir', async () => {
   await estrenar();
