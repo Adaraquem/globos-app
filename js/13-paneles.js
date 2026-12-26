@@ -148,8 +148,8 @@ function bloqueHistorial(g) {
   if (rescates.length) {
     html += '<span class="rotulo-campo" style="margin-top:14px">Rescates</span>';
     for (const r of rescates) {
-      html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(r.fecha) + '</span><span class="dato">desde ' + r.alturaInicial.toFixed(2) + ', ' +
-        plural(r.diasRequeridos, 'día', 'días') + '. ' + (r.terminado ? (MOTIVOS[r.motivo] || 'Sin motivo anotado') : 'Quedó a medias' + (r.motivo ? ' (' + MOTIVOS[r.motivo] + ')' : '')) + '</span><span></span></div>';
+      html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(r.fecha) + '</span><span class="dato">' + (r.sinRescate ? 'Sin rescate (' + MOTIVOS[r.motivo] + ')' : 'desde ' + r.alturaInicial.toFixed(2) + ', ' +
+        plural(r.diasRequeridos, 'día', 'días') + '. ' + (r.terminado ? (MOTIVOS[r.motivo] || 'Sin motivo anotado') : 'Quedó a medias' + (r.motivo ? ' (' + MOTIVOS[r.motivo] + ')' : ''))) + '</span><span></span></div>';
     }
   }
   return html + '</div>';

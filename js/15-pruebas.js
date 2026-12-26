@@ -9,10 +9,10 @@
 function adelantarReloj(dias) {
   dias = Math.round(dias);
   if (!(dias > 0)) return;
-  estado.ajustes.desfaseDias += dias;
+  estado.dispositivo.desfaseDias += dias;
   recalcularTodo();
-  estado.ajustes.ultimoDiaVisto = hoy();
-  guardarAjustes();
+  estado.dispositivo.ultimoDiaVisto = hoy();
+  guardarDispositivo();
   sonido.tramo();
   refrescar();
   avisar('Reloj adelantado ' + plural(dias, 'día', 'días') + '. Hoy es ' + fechaCorta(hoy()) + '.');
@@ -22,7 +22,7 @@ function crearGlobosDePrueba() {
   const alturas = [0, 0.25, 0.58, 0, 0.87, 0.1, 0.44, 0.98, 0, 0.7, 0.33, 0];
   const poner = (datos, altura) => {
     const g = crearGlobo(Object.assign({ notaProposito: 'Globo de prueba.' }, datos));
-    g.altura = altura; g.alturaAmanecer = altura;
+    g.altura = altura; g.alturaAmanecer = altura; g.base.altura = altura;
     almacen.guardarGlobo(g);
     return g;
   };
@@ -37,7 +37,7 @@ function crearGlobosDePrueba() {
   refrescar();
 }
 function exportarCopia() {
-  const datos = { app: 'globos', version: 1, exportado: new Date().toISOString(), globos: estado.globos, acciones: estado.acciones, rescates: estado.rescates, ajustes: estado.ajustes };
+  const datos = datosDeCopia();
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
   enlace.download = 'globos-copia-' + hoy() + '.json';
@@ -51,26 +51,23 @@ $('archivo-importar').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!archivo) return;
   try {
-    const datos = JSON.parse(await archivo.text());
-    if (datos.app !== 'globos' || !Array.isArray(datos.globos)) throw new Error('formato');
+    let contenido = null;
+    try { contenido = JSON.parse(await archivo.text()); } catch (error) { /* no es JSON: leerCopia lo dice */ }
+    const datos = leerCopia(contenido);
     abrirVentana({
       tipo: 'confirmar', titulo: 'IMPORTAR COPIA', si: 'REEMPLAZAR', volverA: { tipo: 'pruebas' },
       texto: 'Esto reemplaza todo lo que hay ahora en este navegador por la copia (' + plural(datos.globos.length, 'globo', 'globos') + '). No se puede deshacer.',
       alAceptar: async () => {
-        await almacen.borrarTodo();
-        for (const g of datos.globos) await almacen.guardarGlobo(g);
-        for (const a of datos.acciones || []) await almacen.guardarAccion(a);
-        for (const r of datos.rescates || []) await almacen.guardarRescate(r);
-        await almacen.guardarAjustes(datos.ajustes || {});
-        location.reload();
+        if (await almacen.reemplazarTodo(datos)) location.reload();
+        else avisar('No se pudo importar la copia. Inténtalo de nuevo.');
       },
     });
   } catch (error) {
-    avisar('Ese archivo no es una copia de GLOBOS.');
+    avisar(error.message);
   }
 });
 function plantillaPruebas() {
-  const p = parametros(), desfase = estado.ajustes.desfaseDias, dia = hoy();
+  const p = parametros(), desfase = estado.dispositivo.desfaseDias, dia = hoy();
   let html = cabeza('PANEL DE PRUEBAS') + '<div class="v-cuerpo">';
 
   html += '<div class="bloque"><h3>RELOJ</h3><p class="dato">Hoy en la app: ' + fechaCorta(dia) + ' ' + dia.slice(0, 4) + '.<br><span class="tenue">' +

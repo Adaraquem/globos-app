@@ -26,7 +26,7 @@ Sirve para adelantar el reloj, ver la altura exacta de cada globo, calibrar los 
 
 ## Copia
 
-En el panel de pruebas, **EXPORTAR COPIA** descarga un archivo con todos tus datos e **IMPORTAR COPIA** lo carga. Es la forma de pasar tus globos del computador al celular mientras no exista la sincronización.
+En el panel de pruebas, **EXPORTAR COPIA** descarga un archivo con todos tus datos e **IMPORTAR COPIA** lo carga. Es la forma de pasar tus globos del computador al celular mientras no exista la sincronización. Las copias viejas (`version: 1`) se siguen pudiendo importar.
 
 ---
 
@@ -41,6 +41,8 @@ La app está repartida en varios archivos para que sea fácil encontrar cada cos
 ```
 globos-app/
 ├── index.html                ← estructura y lista de archivos, en orden
+├── pruebas.html              ← pruebas automáticas de la mecánica y los datos (doble clic)
+├── pruebas/                  ← las pruebas, por tema
 ├── css/
 │   ├── base.css              ← colores, tipografías y botones
 │   ├── escena.css            ← lienzo, marcador de arriba, título, barra de abajo
@@ -49,9 +51,9 @@ globos-app/
 ├── js/
 │   │   — Datos y reglas —
 │   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos, opciones de repetición
-│   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage)
-│   ├── 03-estado.js          ← los datos en memoria y el reloj de la app
-│   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo, bitácora, tareas que se repiten
+│   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage), con su cola
+│   ├── 03-estado.js          ← los datos en memoria, el reloj de la app, cargar y copiar
+│   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo, bitácora, historia y rebobinado, tareas que se repiten
 │   ├── 05-sonido.js          ← pitidos de arcade
 │   │   — Escena (el dibujo) —
 │   ├── 06-dibujo.js          ← herramientas: colores, letras de píxeles, líneas
@@ -88,6 +90,7 @@ globos-app/
 | Las opciones de "Se repite" de las tareas | `js/01-configuracion.js` (`OPCIONES_REPETICION`) |
 | Cómo se repite una tarea (cuándo vuelve, qué pasa al desmarcarla) | `js/04-mecanica.js` ("Tareas que se repiten") |
 | La pantalla de rachas: rejilla, racha, resumen | `js/16-rachas.js` (dibujo) y `css/rachas.css` (aspecto) |
+| La zona horaria o la hora en que termina un día | `js/03-estado.js` (`zonaHoraria`, `horaDeCorte`). Vale para quien empieza de cero: lo ya guardado manda. |
 | Lo que pasa al tocar un botón | `js/14-acciones.js` |
 | El aspecto de paneles y botones | `css/` |
 
@@ -110,9 +113,17 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 3. **Si la app queda en blanco**, abre la consola del navegador (F12, pestaña *Console*). Un error como `X is not defined` casi siempre quiere decir que falta un archivo en `index.html` o que está en un orden equivocado.
 4. **Son scripts normales, no "módulos".** Así la app funciona con doble clic, sin servidor. No hace falta (ni conviene) cambiarlos a `type="module"`.
 
+### Pruebas
+
+Abre `pruebas.html` con doble clic: arriba dice **TODO BIEN** o cuántas fallaron. No toca tus globos, porque usa un almacenamiento de mentira. Conviene correrlas después de cambiar `js/01` a `js/04`.
+
+Si cambias una regla del juego **a propósito**, van a fallar las de "Vidas completas": comparan con cinco partidas grabadas antes del cambio (`pruebas/02-referencia.js`).
+
 ### Dónde quedan tus datos
 
-Los globos, tareas y ajustes **no** se guardan en esta carpeta. Cada globo guarda además su **bitácora** (`diario`): la altura con que terminó cada día, que es lo que dibuja la pantalla de rachas. Los globos que ya existían antes de la bitácora la reconstruyen solos, una vez, repitiendo la mecánica con las tareas guardadas. Se guardan en el navegador, en su `localStorage`, con nombres que empiezan por `globos.v1.`. Para verlos, abre la app, presiona F12 y entra a *Application → Local storage*. Si subes el código a GitHub, tus datos no van incluidos.
+Los globos, tareas y ajustes **no** se guardan en esta carpeta. Cada globo guarda además su **bitácora** (`diario`): la altura con que terminó cada día, que es lo que dibuja la pantalla de rachas. Los globos que ya existían antes de la bitácora la reconstruyen solos, una vez, repitiendo la mecánica con las tareas guardadas. Se guardan en el navegador, en su `localStorage`, con nombres que empiezan por `globos.v2.`. Lo que decides tú (`globos`, `acciones`, `motivos`, `ajustes`) va aparte de lo que calcula la mecánica (`calculos`, `rescates`) y de lo que es solo de ese aparato (`dispositivo`: sonido y reloj de pruebas). Cada globo guarda también la historia de su configuración (`versiones`), para que editarlo hoy no cambie sus días pasados.
+
+Los datos de antes (`globos.v1.`) se pasan solos la primera vez y quedan intactos como respaldo; **BORRAR TODO** también los borra. Para verlos, abre la app, presiona F12 y entra a *Application → Local storage*. Si subes el código a GitHub, tus datos no van incluidos.
 
 ---
 

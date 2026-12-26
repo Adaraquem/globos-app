@@ -15,13 +15,16 @@
    Cada globo anota además cómo terminó cada día (globo.diario): de ahí sale
    la pantalla de rachas.
    --------------------------------------------------------------------------- */
-let simulando = false;   // mientras se reconstruye la bitácora: no se toca el historial real
+// Mientras se repite el pasado de un globo (rebobinar, reconstruirDiario) no se
+// toca el historial real, y manda lo que valía cada día en vez de lo de hoy.
+let simulacion = null;   // { version, parametros, conteo, rescates } o null
 function buscarGlobo(id) { return estado.globos.find((g) => g.id === id) || null; }
 function hijosActivos(globo) { return estado.globos.filter((g) => g.padreId === globo.id && g.estadoGlobo === 'activo'); }
 function esPadre(globo) { return hijosActivos(globo).length > 0; }
 function accionesDe(globo) { return estado.acciones.filter((a) => a.globoId === globo.id); }
 function tieneTareasPropias(globo) { return estado.acciones.some((a) => a.globoId === globo.id); }
-function diaDeAccion(accion) { return accion.completadaEn ? fechaISO(new Date(accion.completadaEn)) : null; }
+// El día queda escrito al completarla: así no se mueve si después cambia la zona horaria.
+function diaDeAccion(accion) { return accion.completadaEn ? accion.diaLocal || fechaISO(new Date(accion.completadaEn)) : null; }
 function rescateActivo(globo) { return !!(globo.rescate && !globo.rescate.terminadoEn); }
 
 // ¿Está en la escena? Activo, y si tiene padre, el padre también.
@@ -34,16 +37,24 @@ function estaEnEscena(globo) {
 
 // ¿Tiene altura propia que sube y baja? Los globos sin hijos, siempre.
 // Un padre, solo si además tiene tareas propias (entra a la cuenta como un hijo más).
-function participa(globo) { return estaEnEscena(globo) && (!esPadre(globo) || tieneTareasPropias(globo)); }
+function participa(globo) {
+  if (simulacion && simulacion.version) return simulacion.version.participa;
+  return estaEnEscena(globo) && (!esPadre(globo) || tieneTareasPropias(globo));
+}
 
-function lambdaDe(globo) { return globo.material === 'vidrio' ? parametros().lambdaVidrio : parametros().lambdaCaucho; }
-function dmaxDe(globo) { return globo.material === 'vidrio' ? parametros().dmaxVidrio : parametros().dmaxCaucho; }
+function parametrosVigentes() { return (simulacion && simulacion.parametros) || parametros(); }
+function lambdaDe(globo) { const p = parametrosVigentes(); return globo.material === 'vidrio' ? p.lambdaVidrio : p.lambdaCaucho; }
+function dmaxDe(globo) { const p = parametrosVigentes(); return globo.material === 'vidrio' ? p.dmaxVidrio : p.dmaxCaucho; }
 function diasParaRescatar(globo, altura) { return 1 + Math.round(altura * (dmaxDe(globo) - 1)); }
 
 // Cuenta las acciones completadas entre dos días, ambos incluidos.
 function contarAcciones(globo, desdeDia, hastaDia) {
   const d1 = numeroDeDia(desdeDia), d2 = numeroDeDia(hastaDia);
   let cuenta = 0;
+  if (simulacion) {                          // miles de días seguidos: ya vienen contadas por día
+    for (let d = d1; d <= d2; d++) cuenta += simulacion.conteo[d] || 0;
+    return cuenta;
+  }
   for (const a of estado.acciones) {
     if (a.globoId !== globo.id || a.estado !== 'completada' || !a.completadaEn) continue;
     const d = numeroDeDia(diaDeAccion(a));
@@ -61,12 +72,12 @@ function enGracia(globo, dia) { return diasEntre(globo.graciaDesde || globo.crea
 
 // Guarda (o actualiza) un rescate en el historial.
 function registrarRescate(globo, rescate, fecha, terminado) {
-  if (simulando) return;
   const registro = {
     id: globo.id + '|' + rescate.iniciadoEn, globoId: globo.id, fecha: fecha, iniciadoEn: rescate.iniciadoEn,
     alturaInicial: rescate.alturaInicial, diasRequeridos: rescate.diasRequeridos,
     motivo: rescate.motivo || null, terminado: terminado,
   };
+  if (simulacion) { simulacion.rescates.push(registro); return; }
   const i = estado.rescates.findIndex((r) => r.id === registro.id);
   if (i >= 0 && JSON.stringify(estado.rescates[i]) === JSON.stringify(registro)) return;
   if (i >= 0) estado.rescates[i] = registro; else estado.rescates.push(registro);
@@ -122,14 +133,18 @@ function aplicarDia(globo, dia) {
   }
   // El motivo ya respondido se conserva si es el mismo rescate.
   if (rescate && anterior && anterior.iniciadoEn === rescate.iniciadoEn && anterior.motivo) rescate.motivo = anterior.motivo;
+  if (rescate && !rescate.motivo) {          // lo soltaste y lo agarraste el mismo día: el motivo sigue respondido
+    const respondido = estado.motivos.find((m) => m.id === globo.id + '|' + rescate.iniciadoEn);
+    if (respondido) rescate.motivo = respondido.motivo;
+  }
 
   globo.altura = Math.max(0, altura);
   globo.rescate = rescate;
   anotarDia(globo, dia);
-  if (simulando) return;
 
   // Historial: se anota el rescate terminado hoy, y se borra si se deshizo.
   const idVigente = rescate && rescate.terminadoEn === dia ? globo.id + '|' + rescate.iniciadoEn : null;
+  if (simulacion) { if (idVigente) registrarRescate(globo, rescate, dia, true); return; }
   for (const r of estado.rescates.filter((x) => x.globoId === globo.id && x.terminado && x.fecha === dia && x.id !== idVigente)) {
     estado.rescates = estado.rescates.filter((x) => x.id !== r.id);
     almacen.eliminarRescate(r.id);
@@ -142,12 +157,18 @@ function aplicarDia(globo, dia) {
 function recalcularTodo() {
   const diaHoy = hoy();
   for (const globo of estado.globos) {
-    if (!estaEnEscena(globo)) continue;        // los soltados quedan congelados
+    if (!estaEnEscena(globo)) {                // los soltados quedan congelados
+      anotarVersion(globo);
+      almacen.guardarGlobo(globo);
+      continue;
+    }
+    if (!globo.versiones[globo.versiones.length - 1].enEscena) retomar(globo, diaHoy);
 
     // Si empieza a tener altura propia (p. ej. se quedó sin hijos), arranca con gracia.
     const ahoraParticipa = participa(globo);
     if (ahoraParticipa && !globo.participaba) { globo.graciaDesde = diaHoy; globo.alturaAmanecer = globo.altura; }
     globo.participaba = ahoraParticipa;
+    anotarVersion(globo);
 
     let dia = globo.ultimoRecalculo;
     while (numeroDeDia(dia) < numeroDeDia(diaHoy)) {
@@ -158,6 +179,155 @@ function recalcularTodo() {
     if (dia === diaHoy) aplicarDia(globo, diaHoy);
     almacen.guardarGlobo(globo);
   }
+}
+
+// Vuelve al cielo después de estar congelado (él, o su padre). El tiempo que pasó
+// archivado no cuenta: retoma desde hoy, con gracia.
+function retomar(globo, dia) {
+  // Si vuelve el mismo día en que se soltó, la foto de ese amanecer sigue valiendo
+  // (así una tarea de hoy no cuenta dos veces). Si pasó tiempo, hoy es su nuevo punto de partida.
+  if (globo.ultimoRecalculo !== dia) { globo.alturaAmanecer = globo.altura; globo.rescateAmanecer = copiar(globo.rescate); }
+  globo.ultimoRecalculo = dia; globo.graciaDesde = dia; globo.participaba = true;
+}
+
+/* --- Historia: qué valía cada cosa y desde qué día ---
+   globo.base = de dónde arranca su historia: el día, la altura y el rescate con
+   que amaneció. globo.versiones = su configuración, con el día desde el que vale;
+   si cambia varias veces en un día queda la última. Los parámetros de las
+   fórmulas llevan la suya en ajustes.historialParametros. Con eso y las tareas se
+   puede repetir todo el pasado sin que lo de hoy lo cambie. */
+const DIA_CERO = '2000-01-01';
+const CONFIGURACION = ['peso', 'material', 'periodicidadN', 'periodicidadX', 'padreId', 'compensacion', 'estadoGlobo', 'graciaDesde'];
+// Agrega una entrada, o cambia la última si es del mismo día. "dia" nunca retrocede.
+function anotarEnHistoria(historia, dia, valores) {
+  const ultima = historia[historia.length - 1];
+  if (ultima && JSON.stringify(Object.assign({}, ultima, valores)) === JSON.stringify(ultima)) return;
+  if (ultima && dia <= ultima.desde) Object.assign(ultima, valores);
+  else historia.push(Object.assign({ desde: dia }, valores));
+}
+function anotarVersion(globo) {
+  const valores = {};
+  for (const campo of CONFIGURACION) valores[campo] = globo[campo];
+  valores.enEscena = estaEnEscena(globo);
+  valores.participa = globo.participaba;      // congelado, conserva la de su último día en el cielo
+  const dia = globo.ultimoRecalculo > hoy() ? globo.ultimoRecalculo : hoy();
+  // Tuvo altura propia solo un rato de ese día: aun así, el día quedó en la bitácora.
+  const ultima = globo.versiones[globo.versiones.length - 1];
+  if (ultima && dia <= ultima.desde && ultima.participa && !valores.participa) valores.participo = true;
+  anotarEnHistoria(globo.versiones, dia, valores);
+}
+// La historia empieza hoy, con el globo como está. Antes de este día no se rebobina.
+function empezarHistoria(globo) {
+  const quieto = !estaEnEscena(globo);
+  globo.base = {
+    dia: globo.ultimoRecalculo, altura: quieto ? globo.altura : globo.alturaAmanecer,
+    rescate: copiar(quieto ? globo.rescate : globo.rescateAmanecer), congelado: quieto, participa: globo.participaba,
+  };
+  globo.versiones = [];
+  anotarVersion(globo);
+  globo.versiones[0].desde = globo.base.dia;
+}
+function anotarParametros(dia) { anotarEnHistoria(estado.ajustes.historialParametros, dia, Object.assign({}, parametros())); }
+function cambiarParametros(nuevos) {
+  recalcularTodo();                          // lo que ya pasó se cierra con los de antes
+  if (!estado.ajustes.historialParametros.length) anotarParametros(DIA_CERO);
+  estado.ajustes.parametros = Object.assign({}, parametros(), nuevos);
+  anotarParametros(hoy());
+  guardarAjustes();
+  recalcularTodo();
+}
+
+/* --- Rebobinar: rehacer un globo desde los hechos ---
+   La mecánica avanza día por día y no mira atrás. Si llega tarde una tarea de
+   otro día (por ejemplo, de un celular que estaba sin red), se repite la historia
+   desde la base, con lo que valía cada día, y todo queda como si hubiera llegado
+   a tiempo. Sin sorpresas tardías da exactamente lo mismo que ya había.
+   Límite conocido: las fórmulas se guardan por día. Si sueltas un globo y después,
+   ese mismo día, las cambias en el panel de pruebas, su último día se repite con
+   las nuevas. */
+function rebobinarTodo() {
+  recalcularTodo();                          // al día primero: anota los cambios de configuración de hoy
+  for (const globo of estado.globos) { rebobinar(globo); almacen.guardarGlobo(globo); }
+}
+function conteoPorDia(globo) {
+  const conteo = {};
+  for (const a of estado.acciones) {
+    if (a.globoId !== globo.id || a.estado !== 'completada' || !a.completadaEn) continue;
+    const d = numeroDeDia(diaDeAccion(a));
+    conteo[d] = (conteo[d] || 0) + 1;
+  }
+  return conteo;
+}
+function rebobinar(globo) {
+  const base = globo.base, versiones = globo.versiones, historial = estado.ajustes.historialParametros;
+  const sim = Object.assign(copiar(globo), {
+    altura: base.altura, alturaAmanecer: base.altura, rescate: copiar(base.rescate), rescateAmanecer: copiar(base.rescate),
+    ultimoRecalculo: base.dia, diario: {},
+  });
+  const fin = Math.max(numeroDeDia(hoy()), numeroDeDia(globo.ultimoRecalculo));
+  const nuevos = [];                         // los rescates que salgan al repetir
+  let v = 0, p = 0, ayer = null;             // ayer = la versión con que terminó el día anterior
+  simulacion = { version: null, parametros: null, conteo: conteoPorDia(globo), rescates: nuevos };
+  try {
+    for (let n = numeroDeDia(base.dia); n <= fin; n++) {
+      const dia = diaDesdeNumero(n);
+      if (ayer && ayer.enEscena) amanecer(sim, dia);        // amanece con la configuración de ayer
+      while (v + 1 < versiones.length && versiones[v + 1].desde <= dia) v++;
+      while (p + 1 < historial.length && historial[p + 1].desde <= dia) p++;
+      const version = versiones[v];
+      for (const campo of CONFIGURACION) sim[campo] = version[campo];
+      simulacion.version = version; simulacion.parametros = historial[p];
+
+      const estaba = ayer ? ayer.enEscena : !base.congelado;
+      const vuelve = !!ayer && !estaba && (version.enEscena || version.graciaDesde === dia);
+      if (vuelve) { sim.alturaAmanecer = sim.altura; sim.rescateAmanecer = copiar(sim.rescate); sim.ultimoRecalculo = dia; }
+      if (estaba || vuelve) {
+        aplicarDia(sim, dia);
+        // El día en que dejó de tener altura propia (le nació un hijo, o se quitó su
+        // única tarea propia) queda anotado con la que tenía.
+        if (!version.participa && ((estaba && (ayer || base).participa) || (version.participo && version.desde === dia))) sim.diario[dia] = redondear(sim.altura);
+        if (version.estadoGlobo === 'soltado') {            // se soltó ese día
+          if (rescateActivo(sim)) registrarRescate(sim, sim.rescate, dia, false);
+          sim.rescate = null;
+        }
+      }
+      ayer = version;
+    }
+  } finally { simulacion = null; }
+
+  acomodarRescates(globo, sim, nuevos);
+  for (const dia in globo.diario) if (dia < base.dia || (dia === base.dia && base.congelado)) sim.diario[dia] = globo.diario[dia];
+  for (const campo of ['altura', 'alturaAmanecer', 'rescate', 'rescateAmanecer', 'ultimoRecalculo', 'diario']) globo[campo] = sim[campo];
+}
+// Cambia los rescates del historial por los que salieron al rebobinar, y les
+// devuelve sus motivos. Si un rescate cambió de día, su motivo pasa al más
+// cercano del mismo globo; si no queda ninguno, se anota "sin rescate".
+function acomodarRescates(globo, sim, nuevos) {
+  const base = globo.base;
+  const seRehizo = (x) => x.globoId === globo.id && (x.iniciadoEn > base.dia || (x.iniciadoEn === base.dia && !base.congelado) ||
+    (!!base.rescate && base.rescate.iniciadoEn === x.iniciadoEn));
+  const conMotivo = nuevos.slice();
+  if (rescateActivo(sim)) conMotivo.push(sim.rescate);
+  for (const r of conMotivo) r.motivo = null;
+  const sueltos = [];
+  for (const m of estado.motivos.filter(seRehizo).sort((a, b) => (a.iniciadoEn < b.iniciadoEn ? -1 : 1))) {
+    const suyo = conMotivo.find((r) => r.iniciadoEn === m.iniciadoEn);
+    if (suyo) suyo.motivo = m.motivo; else sueltos.push(m);
+  }
+  for (const m of sueltos) {
+    const distancia = (r) => Math.abs(diasEntre(r.iniciadoEn, m.iniciadoEn));
+    const cercano = conMotivo.filter((r) => !r.motivo).sort((a, b) => distancia(a) - distancia(b))[0];
+    if (cercano) cercano.motivo = m.motivo;
+    else nuevos.push({ id: m.id, globoId: globo.id, fecha: m.iniciadoEn, iniciadoEn: m.iniciadoEn, alturaInicial: null, diasRequeridos: null, motivo: m.motivo, terminado: false, sinRescate: true });
+  }
+  // El rescate que terminó hoy está en el globo y en el historial: el mismo motivo en los dos.
+  const enHistorial = sim.rescate && nuevos.find((r) => r.iniciadoEn === sim.rescate.iniciadoEn);
+  if (enHistorial) sim.rescate.motivo = enHistorial.motivo;
+  if (sim.rescateAmanecer && sim.rescate && sim.rescateAmanecer.iniciadoEn === sim.rescate.iniciadoEn) sim.rescateAmanecer.motivo = sim.rescate.motivo;
+
+  for (const r of estado.rescates.filter(seRehizo)) if (!nuevos.some((x) => x.id === r.id)) almacen.eliminarRescate(r.id);
+  estado.rescates = estado.rescates.filter((r) => !seRehizo(r)).concat(nuevos);
+  for (const r of nuevos) almacen.guardarRescate(r);
 }
 
 /* --- Agregación: la altura de un globo con hijos (función CES) --- */
@@ -211,10 +381,11 @@ function arrastres(padre) {
    día de hoy se va corrigiendo y los días cerrados quedan fijos. Un día sin
    anotación es un día en que el globo no estaba en el cielo (no existía o
    estaba soltado). Solo anotan los globos con altura propia. */
+function redondear(altura) { return Math.round(altura * 1000) / 1000; }
 function anotarDia(globo, dia) {
   if (!participa(globo)) return;
   if (!globo.diario) globo.diario = {};
-  globo.diario[dia] = Math.round(globo.altura * 1000) / 1000;
+  globo.diario[dia] = redondear(globo.altura);
 }
 // La altura con que terminó un día (la de ahora, si es hoy). null si ese día no estaba.
 // Un racimo la calcula con la de sus hijos ese mismo día.
@@ -238,18 +409,18 @@ function reconstruirDiario(globo) {
   Object.assign(sim, { altura: 0, alturaAmanecer: 0, rescate: null, rescateAmanecer: null, estadoGlobo: 'activo', graciaDesde: globo.creadoEn, diario: {} });
   const fin = numeroDeDia(globo.ultimoRecalculo);
   let dia = numeroDeDia(globo.creadoEn) < fin - 1500 ? diaDesdeNumero(fin - 1500) : globo.creadoEn;
-  simulando = true;
+  simulacion = { version: null, parametros: null, conteo: conteoPorDia(globo), rescates: [] };
   try {
     while (numeroDeDia(dia) < fin) {
       aplicarDia(sim, dia);
       dia = sumarDias(dia, 1);
       amanecer(sim, dia);
     }
-  } finally { simulando = false; }
+  } finally { simulacion = null; }
   globo.diario = Object.assign(sim.diario, globo.diario || {});
   // Un globo soltado ya no se recalcula: su último día se anota con la altura que quedó.
   if (globo.estadoGlobo !== 'activo' && globo.diario[globo.ultimoRecalculo] === undefined && participa(sim)) {
-    globo.diario[globo.ultimoRecalculo] = Math.round(globo.altura * 1000) / 1000;
+    globo.diario[globo.ultimoRecalculo] = redondear(globo.altura);
   }
 }
 
@@ -293,9 +464,14 @@ function crearGlobo(datos) {
   const globo = normalizarGlobo(Object.assign({ id: nuevoId('g') }, datos));
   globo.color = globo.color || PALETA_GLOBOS[estado.globos.length % PALETA_GLOBOS.length];
   estado.globos.push(globo);
-  almacen.guardarGlobo(globo);
+  empezarHistoria(globo);
   recalcularTodo();
   return globo;
+}
+function editarGlobo(globo, datos) {
+  recalcularTodo();                          // los días que ya pasaron se cierran con lo de antes
+  Object.assign(globo, datos);
+  recalcularTodo();
 }
 /* --- Tareas que se repiten ---
    accion.repite = { cada: 2, unidad: 'dia' | 'semana' | 'mes' } o null.
@@ -345,6 +521,7 @@ function completarAccion(accion) {
   const antes = { altura: globo.altura, teniaRescate: !!globo.rescate };
   accion.estado = 'completada';
   accion.completadaEn = ahora().toISOString();   // la hora real en que se completó
+  accion.diaLocal = hoy();                       // y el día en que cuenta
   let siguiente = null;
   if (accion.repite && !accion.siguienteId) {
     siguiente = {
@@ -368,6 +545,8 @@ function completarAccion(accion) {
 function descompletarAccion(accion) {
   accion.estado = 'pendiente';
   accion.completadaEn = null;
+  accion.diaLocal = null;
+  const globo = buscarGlobo(accion.globoId), rescate = globo && globo.rescate;
   // Si era de las que se repiten, la siguiente que había aparecido se va (si nadie la tocó).
   if (accion.siguienteId) {
     const siguiente = estado.acciones.find((a) => a.id === accion.siguienteId);
@@ -379,6 +558,12 @@ function descompletarAccion(accion) {
   }
   almacen.guardarAccion(accion);
   recalcularTodo();
+  // Si con eso se deshizo un rescate que salió hoy, su motivo también.
+  if (rescate && rescate.iniciadoEn === hoy() && !globo.rescate) {
+    const id = globo.id + '|' + rescate.iniciadoEn;
+    estado.motivos = estado.motivos.filter((m) => m.id !== id);
+    almacen.eliminarMotivo(id);
+  }
 }
 function quitarAccion(accion) {
   estado.acciones = estado.acciones.filter((a) => a.id !== accion.id);
@@ -386,6 +571,9 @@ function quitarAccion(accion) {
   recalcularTodo();
 }
 function fijarMotivo(globoId, iniciadoEn, motivo) {
+  const hecho = { id: globoId + '|' + iniciadoEn, globoId: globoId, iniciadoEn: iniciadoEn, motivo: motivo, respondidoEn: ahora().toISOString() };
+  estado.motivos = estado.motivos.filter((m) => m.id !== hecho.id).concat([hecho]);
+  almacen.guardarMotivo(hecho);
   const globo = buscarGlobo(globoId);
   if (globo && globo.rescate && globo.rescate.iniciadoEn === iniciadoEn) { globo.rescate.motivo = motivo; almacen.guardarGlobo(globo); }
   const registro = estado.rescates.find((r) => r.id === globoId + '|' + iniciadoEn);
@@ -393,24 +581,15 @@ function fijarMotivo(globoId, iniciadoEn, motivo) {
 }
 // Soltar es una decisión, no un descuido: el globo se archiva con todo su historial.
 function soltarGlobo(globo) {
+  recalcularTodo();                          // si acaba de cambiar el día, primero se cierra el de ayer
   if (rescateActivo(globo)) registrarRescate(globo, globo.rescate, hoy(), false);
   globo.rescate = null;
   globo.estadoGlobo = 'soltado'; globo.soltadoEn = hoy();
-  almacen.guardarGlobo(globo);
   recalcularTodo();
 }
 function recuperarGlobo(globo) {
-  const dia = hoy();
   const padre = globo.padreId ? buscarGlobo(globo.padreId) : null;
   if (globo.padreId && (!padre || padre.estadoGlobo !== 'activo')) globo.padreId = null;
   globo.estadoGlobo = 'activo'; globo.soltadoEn = null;
-  // El tiempo que pasó archivado no cuenta: él y sus hijos retoman desde hoy, con gracia.
-  for (const g of [globo].concat(estado.globos.filter((h) => h.padreId === globo.id))) {
-    // Si vuelve el mismo día en que se soltó, la foto de ese amanecer sigue valiendo
-    // (así una tarea de hoy no cuenta dos veces). Si pasó tiempo, hoy es su nuevo punto de partida.
-    if (g.ultimoRecalculo !== dia) { g.alturaAmanecer = g.altura; g.rescateAmanecer = copiar(g.rescate); }
-    g.ultimoRecalculo = dia; g.graciaDesde = dia; g.participaba = true;
-    almacen.guardarGlobo(g);
-  }
-  recalcularTodo();
+  recalcularTodo();                          // él y sus hijos retoman desde hoy (ver "retomar")
 }

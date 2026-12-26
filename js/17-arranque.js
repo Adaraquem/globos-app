@@ -6,38 +6,24 @@
    10. ARRANQUE
    --------------------------------------------------------------------------- */
 function alCambiarElDia() {
-  if (hoy() === estado.ajustes.ultimoDiaVisto) return;
+  if (hoy() === estado.dispositivo.ultimoDiaVisto) return;
   recalcularTodo();
-  estado.ajustes.ultimoDiaVisto = hoy();
-  guardarAjustes();
+  estado.dispositivo.ultimoDiaVisto = hoy();
+  guardarDispositivo();
   refrescar();
 }
 async function arrancar() {
-  const guardados = await almacen.leerAjustes();
-  Object.assign(estado.ajustes, guardados);
-  estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, guardados.parametros || {});
-  const guardadosGlobos = await almacen.leerGlobos();
-  const sinDiario = guardadosGlobos.filter((g) => !g.diario).map((g) => g.id);   // de antes de la bitácora
-  estado.globos = guardadosGlobos.map(normalizarGlobo);
-  estado.acciones = await almacen.leerAcciones();
-  estado.rescates = await almacen.leerRescates();
-
-  // Una sola vez: los días que vivieron antes de la bitácora se reconstruyen con sus tareas.
-  for (const id of sinDiario) {
-    const g = buscarGlobo(id);
-    reconstruirDiario(g);
-    almacen.guardarGlobo(g);
-  }
+  await cargarEstado();
 
   // Se recuerdan las alturas de antes para que los globos se VEAN subir al abrir la app
   const previas = {};
   for (const g of estado.globos) if (g.estadoGlobo === 'activo' && !g.padreId) previas[g.id] = alturaDe(g);
-  const diaAnterior = estado.ajustes.ultimoDiaVisto;
+  const diaAnterior = estado.dispositivo.ultimoDiaVisto;
 
   recalcularTodo();                       // aplica, una sola vez, los días que hayan pasado
   escena.alturasPrevias = previas;
-  estado.ajustes.ultimoDiaVisto = hoy();
-  guardarAjustes();
+  estado.dispositivo.ultimoDiaVisto = hoy();
+  guardarDispositivo();
 
   ajustarLienzo();
   escena.animo = animoDelNino();

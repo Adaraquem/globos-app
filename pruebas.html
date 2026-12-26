@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLOBOS · pruebas</title>
+<style>
+  body { background: #07071A; color: #F2F0FF; font: 15px/1.5 ui-monospace, Consolas, monospace; margin: 24px; }
+  h2 { font-size: 15px; color: #FFD23B; margin: 20px 0 4px; }
+  .bien { color: #4DE08A; } .mal { color: #FF7A7A; white-space: pre-wrap; }
+  #resumen { font-size: 18px; }
+</style>
+</head>
+<body>
+<!-- Pruebas automáticas. Se abre con doble clic, igual que la app.
+     NO toca tus globos: 00-antes.js cambia el localStorage por uno de mentira. -->
+<p id="resumen">Corriendo…</p>
+<div id="resultados"></div>
+<script src="pruebas/00-antes.js"></script>
+<script src="js/01-configuracion.js"></script>
+<script src="js/02-almacenamiento.js"></script>
+<script src="js/03-estado.js"></script>
+<script src="js/04-mecanica.js"></script>
+<script src="pruebas/01-arnes.js"></script>
+<script src="pruebas/02-referencia.js"></script>
+<script src="pruebas/03-mecanica.js"></script>
+<script src="pruebas/04-datos.js"></script>
+<script src="pruebas/05-historia.js"></script>
+<script>correrPruebas();</script>
+</body>
+</html>

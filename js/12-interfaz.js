@@ -58,7 +58,7 @@ function pintarBarra() {
   } else {
     $('barra').innerHTML = (soltados ? '<button class="boton suave izq" data-accion="archivo">ARCHIVO ' + soltados + '</button>' : '<span></span>') +
       '<button class="boton principal' + (hayActivos ? '' : ' invita') + '" data-accion="nuevo">+ NUEVO GLOBO</button>' +
-      '<button class="boton suave der" data-accion="sonido">SONIDO ' + (estado.ajustes.sonido ? 'SÍ' : 'NO') + '</button>';
+      '<button class="boton suave der" data-accion="sonido">SONIDO ' + (estado.dispositivo.sonido ? 'SÍ' : 'NO') + '</button>';
   }
 }
 // Vuelve a pintar todo lo que depende de los datos

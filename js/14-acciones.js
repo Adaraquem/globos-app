@@ -19,8 +19,8 @@ const acciones = {
   volver() { cambiarDePantalla(null); },
   aceptar() { if (vista && vista.alAceptar) vista.alAceptar(); },
   sonido() {
-    estado.ajustes.sonido = !estado.ajustes.sonido;
-    guardarAjustes(); pintarBarra(); sonido.moneda();
+    estado.dispositivo.sonido = !estado.dispositivo.sonido;
+    guardarDispositivo(); pintarBarra(); sonido.moneda();
   },
   soltar(el) {
     const g = buscarGlobo(el.dataset.id);
@@ -142,14 +142,14 @@ const acciones = {
 
   adelantar(el) { adelantarReloj(Number(el.dataset.dias)); },
   'reloj-real'() {
-    estado.ajustes.desfaseDias = 0;
-    estado.ajustes.ultimoDiaVisto = hoy();
-    guardarAjustes(); recalcularTodo(); refrescar();
+    estado.dispositivo.desfaseDias = 0;
+    estado.dispositivo.ultimoDiaVisto = hoy();
+    guardarDispositivo(); recalcularTodo(); refrescar();
     avisar('Reloj en la fecha real. Los globos esperan a que el tiempo real los alcance.');
   },
   'restablecer-parametros'() {
-    estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO);
-    guardarAjustes(); recalcularTodo(); refrescar();
+    cambiarParametros(PARAMETROS_POR_DEFECTO);
+    refrescar();
   },
   'globos-de-prueba'() { crearGlobosDePrueba(); cerrarVentana(true); sonido.inflar(); },
   exportar() { exportarCopia(); },
@@ -158,7 +158,10 @@ const acciones = {
     abrirVentana({
       tipo: 'confirmar', titulo: 'BORRAR TODO', si: 'BORRAR TODO', volverA: { tipo: 'pruebas' },
       texto: 'Esto borra de este navegador todos los globos, tareas e historial, y deja la app vacía. No se puede deshacer. Si quieres conservarlos, exporta una copia antes.',
-      alAceptar: () => { almacen.borrarTodo().then(() => location.reload()); },
+      alAceptar: async () => {
+        if (await almacen.borrarTodo()) location.reload();
+        else avisar('No se pudo borrar. Inténtalo de nuevo.');
+      },
     });
   },
 };
@@ -220,9 +223,7 @@ const formularios = {
     };
     if (form.elements.compensacion) datos.compensacion = entero(form.elements.compensacion.value, 0, 100, 50);
     if (g) {
-      Object.assign(g, datos);
-      almacen.guardarGlobo(g);
-      recalcularTodo();
+      editarGlobo(g, datos);
       sonido.moneda();
       vista = v.volverA || null;
       if (!vista) ventana.classList.remove('abierta');
@@ -289,14 +290,14 @@ document.addEventListener('change', (e) => {
     if (el.value === 'otro' && otro) otro.querySelector('input').focus();
   } else if (el.dataset.deslizador === 'compensacion') {
     const g = buscarGlobo(el.dataset.id);
-    if (g) { almacen.guardarGlobo(g); sonido.toque(); }
+    if (g) { recalcularTodo(); sonido.toque(); }   // anota el cambio en su historia y lo guarda
   } else if (el.dataset.parametro) {
     let valor = Number(el.value);
     if (!isFinite(valor)) return;
     if (el.dataset.parametro.indexOf('lambda') === 0) valor = limitar(valor, 0, 1);
     if (el.dataset.parametro.indexOf('dmax') === 0) valor = Math.max(1, Math.round(valor));
-    parametros()[el.dataset.parametro] = valor;
-    guardarAjustes(); recalcularTodo(); refrescar();
+    cambiarParametros({ [el.dataset.parametro]: valor });
+    refrescar();
   }
 });
 

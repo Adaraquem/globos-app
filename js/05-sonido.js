@@ -10,7 +10,7 @@
 const sonido = {
   contexto: null,
   tocar(notas, onda, volumen) {
-    if (!estado.ajustes.sonido) return;
+    if (!estado.dispositivo.sonido) return;
     try {
       const Clase = window.AudioContext || window.webkitAudioContext;
       if (!Clase) return;
