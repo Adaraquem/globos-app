@@ -13,7 +13,7 @@
    --------------------------------------------------------------------------- */
 const NUBES = {
   desarrollo: { url: 'https://dzbqstymukmisgghplgm.supabase.co', clave: 'sb_publishable_VA1aUhL8tpTn3iwZYgMUIw_JyDgP-GP' },   // cuando la app se abre desde localhost
-  produccion: { url: '', clave: '' },   // cuando se abre desde su dirección publicada
+  produccion: { url: 'https://gnrztspbmohcxjwicsgr.supabase.co', clave: 'sb_publishable_SNRHNNVX8QkGFs2EWuYDsw_SYtmgYCs' },   // cuando se abre desde su dirección publicada
 };
 const LIBRERIA_NUBE = 'js/vendor/supabase-2.121.0.js';   // solo se carga si hay nube
 
