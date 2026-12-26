@@ -153,8 +153,9 @@ const acciones = {
   },
   'globos-de-prueba'() { crearGlobosDePrueba(); cerrarVentana(true); sonido.inflar(); },
   exportar() { exportarCopia(); },
-  importar() { $('archivo-importar').click(); },
+  importar() { if (!protegidoPorLaNube()) $('archivo-importar').click(); },
   'borrar-todo'() {
+    if (protegidoPorLaNube()) return;
     abrirVentana({
       tipo: 'confirmar', titulo: 'BORRAR TODO', si: 'BORRAR TODO', volverA: { tipo: 'pruebas' },
       texto: 'Esto borra de este navegador todos los globos, tareas e historial, y deja la app vacía. No se puede deshacer. Si quieres conservarlos, exporta una copia antes.',

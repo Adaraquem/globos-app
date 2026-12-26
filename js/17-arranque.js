@@ -39,7 +39,11 @@ async function arrancar() {
     }, 800);
   }
   arrancado = true;
+  revisarCuenta();                        // ¿acaba de iniciar sesión? (15b-cuenta.js)
   setInterval(alCambiarElDia, 30000);     // si la app queda abierta y pasa la medianoche
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) alCambiarElDia(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) alCambiarElDia();
+    AlmacenSincronizado.subir();          // al irse o al volver, sin esperar los 2 segundos
+  });
 }
 arrancar();

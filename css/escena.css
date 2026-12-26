@@ -36,13 +36,18 @@
 }
 #retrato.cambio { animation: destello .5s steps(1) 1; }
 /* el botón de rachas: del mismo tamaño que el retrato, para que el marcador quede parejo */
-#boton-rachas {
+#boton-rachas, #boton-cuenta {
   width: 40px; height: 40px; flex: none; padding: 0; border: 0; cursor: pointer;
   background: var(--cielo-bajo); box-shadow: 0 0 0 2px var(--linea);
 }
-#boton-rachas svg { display: block; width: 40px; height: 40px; }
-#boton-rachas:hover, #boton-rachas:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--amarillo); }
-#boton-rachas:active { transform: translateY(2px); }
+#boton-rachas svg, #boton-cuenta svg { display: block; width: 40px; height: 40px; }
+#boton-rachas:hover, #boton-rachas:focus-visible, #boton-cuenta:hover, #boton-cuenta:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--amarillo); }
+#boton-rachas:active, #boton-cuenta:active { transform: translateY(2px); }
+/* en el celular, los dos botones juntos no caben al lado de la fecha: se encogen un poco */
+@media (max-width: 420px) {
+  #boton-cuenta:not(.oculto), #boton-cuenta:not(.oculto) ~ #boton-rachas, #boton-cuenta:not(.oculto) svg, #boton-cuenta:not(.oculto) ~ #boton-rachas svg { width: 34px; height: 34px; }
+  #marcador .der { gap: 6px; }
+}
 @keyframes destello { 0%, 50% { box-shadow: 0 0 0 2px var(--amarillo); } 25%, 75% { box-shadow: 0 0 0 2px var(--linea); } }
 
 /* ---- Pantalla de título (solo cuando no hay globos) ---- */
@@ -65,6 +70,7 @@
 #titulo .lema { margin: 22px 0 0; font-family: var(--f-datos); font-size: 22px; color: var(--tenue); letter-spacing: 1px; }
 #titulo .parpadeo { margin: 26px 0 0; font-family: var(--f-arcade); font-size: 10px; color: var(--amarillo); animation: parpadeo 1s steps(1) infinite; }
 #titulo .jugador { margin: 18px 0 0; font-family: var(--f-arcade); font-size: 8px; color: var(--cian); }
+#titulo .boton { margin: 22px 0 0; pointer-events: auto; font-size: 10px; }
 @keyframes parpadeo { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
 
 /* ---- Avisos breves y etiqueta del globo señalado ---- */

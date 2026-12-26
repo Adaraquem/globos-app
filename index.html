@@ -49,6 +49,11 @@
   </button>
   <div class="celda der">
     <div><span class="rotulo c-rosa">PALOMAS</span><span class="valor" id="m-palomas">00</span></div>
+    <button id="boton-cuenta" class="oculto" data-accion="cuenta" title="Cuenta" aria-label="Cuenta y sincronización">
+      <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="3" y="2" width="4" height="1" fill="#F2F0FF"/><rect x="2" y="3" width="6" height="2" fill="#F2F0FF"/><rect x="1" y="5" width="8" height="2" fill="#F2F0FF"/><rect x="1" y="7" width="8" height="1" fill="#3BD4FF"/>
+      </svg>
+    </button>
     <button id="boton-rachas" data-accion="rachas" title="Rachas (R)" aria-label="Rachas: los días que cada globo pasó en tu mano">
       <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="1" y="1" width="2" height="2" fill="#4DE08A"/><rect x="4" y="1" width="2" height="2" fill="#4DE08A"/><rect x="7.5" y="1.5" width="1" height="1" fill="#2E7A5C"/>
@@ -64,6 +69,7 @@
   <p class="lema">UN GLOBO POR CADA PARTE DE TU VIDA</p>
   <p class="parpadeo">TOCA PARA INFLAR EL PRIMERO</p>
   <p class="jugador">1 JUGADOR</p>
+  <button id="titulo-cuenta" class="boton oculto" data-accion="cuenta">YA TENGO GLOBOS: INICIAR SESIÓN</button>
 </div>
 
 <div id="aviso" role="status" aria-live="polite"></div>
@@ -84,6 +90,8 @@
 <!-- Datos y reglas -->
 <script src="js/01-configuracion.js"></script>
 <script src="js/02-almacenamiento.js"></script>
+<script src="js/02b-nube.js"></script>
+<script src="js/02c-sincronizacion.js"></script>
 <script src="js/03-estado.js"></script>
 <script src="js/04-mecanica.js"></script>
 <script src="js/05-sonido.js"></script>
@@ -99,6 +107,7 @@
 <script src="js/13-paneles.js"></script>
 <script src="js/14-acciones.js"></script>
 <script src="js/15-pruebas.js"></script>
+<script src="js/15b-cuenta.js"></script>
 <script src="js/16-rachas.js"></script>
 <!-- Siempre el último: pone todo a andar -->
 <script src="js/17-arranque.js"></script>

@@ -52,7 +52,7 @@ function fechaCorta(iso) { const p = iso.split('-').map(Number); return p[2] + '
    CARGAR Y COPIAR
    --------------------------------------------------------------------------- */
 async function cargarEstado() {
-  await almacen.preparar();
+  const bajado = await almacen.preparar();     // true si llegaron datos de la nube
   Object.assign(estado.ajustes, await almacen.leerAjustes());
   estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, estado.ajustes.parametros);
   Object.assign(estado.dispositivo, await almacen.leerDispositivo());
@@ -75,7 +75,7 @@ async function cargarEstado() {
   // Una sola vez: los globos de antes de la fase 1 empiezan su historia donde van.
   if (!estado.ajustes.historialParametros.length) anotarParametros(DIA_CERO);
   for (const g of estado.globos) if (!g.base) empezarHistoria(g);
-  if (sinCalculo.length) rebobinarTodo();
+  if (bajado || sinCalculo.length) rebobinarTodo();   // manda lo que sale de los hechos, no la altura que llegó
   for (const g of estado.globos) almacen.guardarGlobo(g);
   guardarAjustes();
 }

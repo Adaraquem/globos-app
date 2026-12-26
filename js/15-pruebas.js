@@ -8,7 +8,7 @@
    --------------------------------------------------------------------------- */
 function adelantarReloj(dias) {
   dias = Math.round(dias);
-  if (!(dias > 0)) return;
+  if (!(dias > 0) || protegidoPorLaNube()) return;
   estado.dispositivo.desfaseDias += dias;
   recalcularTodo();
   estado.dispositivo.ultimoDiaVisto = hoy();
@@ -18,6 +18,7 @@ function adelantarReloj(dias) {
   avisar('Reloj adelantado ' + plural(dias, 'día', 'días') + '. Hoy es ' + fechaCorta(hoy()) + '.');
 }
 function crearGlobosDePrueba() {
+  if (protegidoPorLaNube()) return;
   const nombres = ['Ejercicio', 'Familia', 'Estudio', 'Lectura', 'Amigos', 'Dormir', 'Trabajo', 'Dinero', 'Casa', 'Música', 'Pareja', 'Salud'];
   const alturas = [0, 0.25, 0.58, 0, 0.87, 0.1, 0.44, 0.98, 0, 0.7, 0.33, 0];
   const poner = (datos, altura) => {
@@ -36,11 +37,11 @@ function crearGlobosDePrueba() {
   recalcularTodo();
   refrescar();
 }
-function exportarCopia() {
-  const datos = datosDeCopia();
+function exportarCopia() { descargarCopia(datosDeCopia(), 'globos-copia-'); }
+function descargarCopia(datos, nombre) {
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
-  enlace.download = 'globos-copia-' + hoy() + '.json';
+  enlace.download = nombre + hoy() + '.json';
   document.body.appendChild(enlace);
   enlace.click();
   enlace.remove();

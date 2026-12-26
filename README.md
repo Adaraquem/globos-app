@@ -6,7 +6,16 @@ Una app donde cada ámbito de tu vida es un globo. Si lo descuidas, se eleva; ba
 
 Doble clic en `index.html`. Se abre en el navegador y funciona. No hay que instalar ni compilar nada.
 
-Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro dispositivo, empieza vacía (ver "Copia" más abajo).
+Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro dispositivo, empieza vacía (ver "Copia" más abajo), salvo que uses la nube.
+
+## La nube (opcional)
+
+Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen en tus otros dispositivos **al abrir la app**. Se entra con el botón de la nube, arriba a la derecha. Ese botón solo aparece cuando hay un servidor configurado y la app se abre desde una dirección web, no con doble clic. Todavía no hay ninguno: [docs/guia-fase-2.md](docs/guia-fase-2.md) explica cómo crearlo.
+
+- La primera vez en cada dispositivo eliges con qué globos quedarte. No se mezclan: los otros se descargan como copia.
+- Sin red se sigue usando igual. Lo pendiente se sube con el siguiente cambio, al volver a la app o al abrirla.
+- Si editas **lo mismo** en dos dispositivos sin recargar, gana el último que se subió.
+- Con la sesión iniciada no se puede adelantar el reloj, crear globos de prueba, importar ni borrar todo: cambiaría la nube.
 
 ## Cómo se usa
 
@@ -26,7 +35,7 @@ Sirve para adelantar el reloj, ver la altura exacta de cada globo, calibrar los 
 
 ## Copia
 
-En el panel de pruebas, **EXPORTAR COPIA** descarga un archivo con todos tus datos e **IMPORTAR COPIA** lo carga. Es la forma de pasar tus globos del computador al celular mientras no exista la sincronización. Las copias viejas (`version: 1`) se siguen pudiendo importar.
+En el panel de pruebas, **EXPORTAR COPIA** descarga un archivo con todos tus datos e **IMPORTAR COPIA** lo carga. Es la forma de pasar tus globos del computador al celular sin usar la nube, y de tener un respaldo. Las copias viejas (`version: 1`) se siguen pudiendo importar.
 
 ---
 
@@ -52,6 +61,8 @@ globos-app/
 │   │   — Datos y reglas —
 │   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos, opciones de repetición
 │   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage), con su cola
+│   ├── 02b-nube.js           ← la ÚNICA parte que habla con Supabase; aquí van su dirección y su clave pública
+│   ├── 02c-sincronizacion.js ← qué se sube, qué se baja y cuándo
 │   ├── 03-estado.js          ← los datos en memoria, el reloj de la app, cargar y copiar
 │   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo, bitácora, historia y rebobinado, tareas que se repiten
 │   ├── 05-sonido.js          ← pitidos de arcade
@@ -67,8 +78,12 @@ globos-app/
 │   ├── 13-paneles.js         ← lo que dice cada panel (globo, formulario, archivo)
 │   ├── 14-acciones.js        ← qué hace cada botón, formulario, tecla y toque
 │   ├── 15-pruebas.js         ← el panel de pruebas oculto
+│   ├── 15b-cuenta.js         ← el panel CUENTA: iniciar y cerrar sesión, elegir globos
 │   ├── 16-rachas.js          ← la pantalla de rachas (los días en la mano)
-│   └── 17-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
+│   ├── 17-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
+│   └── vendor/               ← la librería de Supabase (versión fija, no se edita)
+├── supabase/                 ← el servidor: tablas y permisos (migrations/) y sus pruebas (pruebas/)
+├── docs/                     ← el plan del backend y la guía para encender la nube
 └── Guia-Estetica-Gemini/     ← imagen de referencia para la estética
 ```
 
@@ -79,7 +94,9 @@ globos-app/
 | Cuánto sube un globo descuidado, cuántos días cuesta rescatarlo | `js/01-configuracion.js` (`PARAMETROS_POR_DEFECTO`). También se calibra desde el panel de pruebas. |
 | Los colores de los globos | `js/01-configuracion.js` (`PALETA_GLOBOS`) |
 | Las reglas de subida, rescate o racimos | `js/04-mecanica.js` |
-| Dónde se guardan los datos (por ejemplo, conectar Google Tasks) | `js/02-almacenamiento.js` |
+| Dónde se guardan los datos en el navegador | `js/02-almacenamiento.js` |
+| A qué servidor se conecta | `js/02b-nube.js` (`NUBES`) |
+| Un campo nuevo que deba viajar a la nube | `js/02c-sincronizacion.js` (`COLUMNAS`) y una migración nueva en `supabase/migrations/` |
 | Los colores del paisaje (cielo, montañas, flores…) | `js/07-fondo.js` (`PAISAJE`) |
 | Los árboles, las plantas o las montañas | `js/07-fondo.js` |
 | Qué tanto rebotan los globos, la fuerza del viento, las cuerdas | `js/08-globos.js` (`FISICA` y `viento`) |
@@ -117,6 +134,8 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 
 Abre `pruebas.html` con doble clic: arriba dice **TODO BIEN** o cuántas fallaron. No toca tus globos, porque usa un almacenamiento de mentira. Conviene correrlas después de cambiar `js/01` a `js/04`.
 
+Las del servidor están aparte y necesitan Node: `npm --prefix supabase/pruebas ci` una vez, y después `npm --prefix supabase/pruebas test`. Corren las migraciones en un Postgres de prueba, sin Docker y sin tocar tu proyecto. Hay que correrlas después de cambiar `supabase/migrations/` o `js/02c-sincronizacion.js`.
+
 Si cambias una regla del juego **a propósito**, van a fallar las de "Vidas completas": comparan con cinco partidas grabadas antes del cambio (`pruebas/02-referencia.js`).
 
 ### Dónde quedan tus datos
@@ -145,4 +164,6 @@ El diseño vive en el wiki (`../LLM_Wiki`). Regla: todo cambio de diseño pasa p
 ## Lo que todavía no hace
 
 - No se conecta con Google Tasks. El código deja preparado el lugar (`AlmacenGoogleTasks` en `js/02-almacenamiento.js`), sin construir.
-- No sincroniza entre dispositivos.
+- La nube está construida pero sin encender: falta crear el servidor ([docs/guia-fase-2.md](docs/guia-fase-2.md)).
+- Los cambios de otro dispositivo se ven al recargar, no solos, y los conflictos no se resuelven campo por campo (fase 3).
+- No se puede instalar como app ni abrir su dirección publicada sin red (fase 4).

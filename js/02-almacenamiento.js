@@ -8,7 +8,9 @@
    tiene dos capas:
      - la cola (conCola): recibe los cambios, los escribe uno por uno y en
        orden, y se salta los que no cambiaron nada;
-     - el destino: dónde quedan. Hoy es AlmacenLocal (este navegador).
+     - el destino: dónde quedan. Es AlmacenSincronizado (02c-sincronizacion.js):
+       guarda en AlmacenLocal (este navegador) y, si iniciaste sesión, además
+       sube los cambios a la nube.
        AlmacenGoogleTasks está declarada pero sin construir (para después).
 
    HECHOS Y CÁLCULO
@@ -118,7 +120,7 @@ const AlmacenLocal = {
   },
   async borrarTodo() {
     this.memoria = {};
-    for (const nombre of ['globos', 'calculos', 'acciones', 'motivos', 'rescates', 'ajustes', 'dispositivo']) {
+    for (const nombre of ['globos', 'calculos', 'acciones', 'motivos', 'rescates', 'ajustes', 'dispositivo', 'nube']) {
       for (const prefijo of [this.prefijo, this.prefijoViejo]) {
         try { localStorage.removeItem(prefijo + nombre); } catch (error) { /* nada */ }
       }
@@ -233,5 +235,4 @@ const AlmacenGoogleTasks = {
   async borrarTodo() { throw new Error('Sin construir'); },
 };
 
-// ← La única línea que hay que cambiar para pasar de una implementación a otra.
-const almacen = conCola(AlmacenLocal);
+// "almacen", el que usa la app, se arma en 02c-sincronizacion.js.

@@ -1,0 +1,8 @@
+{
+  // Lo mínimo que necesita la herramienta de Supabase para reconocer la carpeta.
+  // Lo demás queda en sus valores por defecto. Referencia:
+  // https://supabase.com/docs/guides/local-development/cli/config
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "globos-app",
+  "db": { "major_version": 17 }
+}

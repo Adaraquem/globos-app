@@ -1,0 +1,7 @@
+node_modules/
+# Copias exportadas de la app: son tus datos
+globos-copia*.json
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/

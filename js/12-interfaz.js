@@ -95,7 +95,7 @@ function pintarVentana(desdeArriba) {
   const cuerpo = ventana.querySelector('.v-cuerpo');
   const desplazamiento = cuerpo && !desdeArriba ? cuerpo.scrollTop : 0;
   const globo = vista.tipo === 'globo' ? buscarGlobo(vista.id) : null;
-  const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', confirmar: '#FFD23B' };
+  const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', cuenta: '#3BD4FF', confirmar: '#FFD23B' };
   ventana.style.setProperty('--acento', globo ? globo.color : (acentos[vista.tipo] || '#3BD4FF'));
   ventana.innerHTML = PLANTILLAS[vista.tipo](vista);
   const nuevoCuerpo = ventana.querySelector('.v-cuerpo');
