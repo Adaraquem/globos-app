@@ -23,6 +23,17 @@ const LETRAS = {
 function aRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function mezclaRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 function aCss(rgb) { return 'rgb(' + Math.round(rgb[0]) + ',' + Math.round(rgb[1]) + ',' + Math.round(rgb[2]) + ')'; }
+function aHex(rgb) { return '#' + rgb.map((v) => Math.round(limitar(v, 0, 255)).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+// Más claro (cuanto de 0 a 1) o más oscuro (de 0 a -1)
+function aclarar(hex, cuanto) { return cuanto ? aHex(mezclaRgb(aRgb(hex), cuanto > 0 ? [255, 255, 255] : [7, 7, 26], Math.abs(cuanto))) : hex; }
+// Qué tan claro se ve un color, de 0 (negro) a 1 (blanco)
+function claridad(rgb) { return (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11) / 255; }
+// El mismo color, aclarado lo necesario para leerse sobre los paneles oscuros
+function colorLegible(hex) {
+  let color = hex;
+  for (let k = 1; k <= 9 && claridad(aRgb(color)) < 0.42; k++) color = aclarar(hex, k / 10);
+  return color;
+}
 
 /* --- Azar repetible (para que las estrellas no cambien de sitio) --- */
 function azarConSemilla(semilla) {

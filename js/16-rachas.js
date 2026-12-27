@@ -137,7 +137,7 @@ function tarjetaRacha(it, rejilla, conteo, dia) {
   const seleccionado = rachas.seleccion && rachas.seleccion.id === g.id ? textoDelDia(g, rachas.seleccion.dia, conteo) : '';
   const nombre = (it.padre ? '<span class="migas">' + escapar(it.padre.nombre) + ' /</span>' : '') + escapar(g.nombre) +
     (esPadre(g) ? ' <span class="r-etiqueta">RACIMO</span>' : '');
-  return '<article class="r-tarjeta' + (it.padre ? ' hijo' : '') + '" style="--c:' + g.color + '" data-id="' + g.id + '" ' +
+  return '<article class="r-tarjeta' + (it.padre ? ' hijo' : '') + '" style="--c:' + colorLegible(g.color) + '" data-id="' + g.id + '" ' +
     'aria-label="' + escapar(g.nombre) + ': racha de ' + plural(cifras.actual, 'día', 'días') + ', en la mano ' + cifras.enMano + ' de ' + plural(cifras.conGlobo, 'día', 'días') + '">' +
     '<header class="r-tcabeza"><canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>' +
     '<button class="r-nombre" data-accion="rachas-abrir-globo" data-id="' + g.id + '" title="Abrir el globo">' + nombre + '</button>' +

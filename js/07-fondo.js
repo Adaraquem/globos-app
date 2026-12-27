@@ -1,10 +1,13 @@
 /* GLOBOS — js/07-fondo.js   (el orden de carga está en index.html)
-   El fondo de la escena: un paisaje colombiano de noche. */
+   El fondo de la escena: el cielo según la hora, y la cordillera colombiana.
+   Los otros lugares (Hong Kong, playa) están en 07b-lugares.js. */
 'use strict';
 
 /* ---------------------------------------------------------------------------
    7b. FONDO
-   Un paisaje colombiano de noche, en capas, de atrás hacia adelante:
+   Se arma con dos cosas que eliges por separado: la HORA (los colores, aquí
+   abajo) y el LUGAR (qué se dibuja, en 07b-lugares.js). El de siempre es la
+   cordillera de noche, en capas, de atrás hacia adelante:
      1. el cielo, en bandas planas   → encima: estrellas, cometa y nubes
      2. la cordillera, con un nevado de cono casi perfecto (como el del Tolima)
      3. palmas de cera del Quindío, el árbol nacional
@@ -19,36 +22,90 @@
    Regla de la casa: colores planos, sin degradados. El paso entre dos bandas
    de color es un tramado de píxeles.
    --------------------------------------------------------------------------- */
-const PAISAJE = {
-  cielo: ['#07071A', '#0E0E2C', '#171748', '#2A1C62', '#46247A'],   // de arriba abajo; abajo, un resplandor morado
-  cordillera: '#231D55', nieve: '#C2B4E8', nieveSombra: '#8C7CC2',
-  montes: '#1A1846',
-  colinas: '#141C3A', bosque: '#0E1430',
-  palmaTronco: ['#A9A1C4', '#7E769E'], palmaHoja: ['#3F7F64', '#2B5C4C'],
-  tronco: ['#6E4E3A', '#4E3628', '#33231B'],
-  hojas: ['#3FA35E', '#2B7A4B', '#1C5236'],
-  guayacan: ['#FFE36E', '#F2BF2C', '#B9821A'],     // guayacán amarillo: luz, color, sombra
-  ocobo: ['#FFB6DE', '#EE78BA', '#A94C8E'],        // guayacán rosado: luz, color, sombra
-  frailejon: ['#D4E4C6', '#A2BC98', '#6F8A6A'], frailejonTronco: ['#7A6A58', '#4F4438'],
-  heliconia: ['#E8323C', '#FFD23B', '#2B7A4B'],
-  florecitas: ['#FF7AC8', '#FFD23B', '#F2F0FF', '#B57BFF', '#3BD4FF'],
-  pasto: ['#4DE08A', '#2FA05A', '#1F7A45'],
-  tierra: ['#3A2628', '#2C1C20', '#211518'], piedra: ['#5C4440', '#4A3434'],
-  nube: ['#30286C', '#4A3F8E'],
-  luciernaga: ['#EEFF8C', '#6F9A36'],
+/* --- Las horas ---
+   PARA AGREGAR UNA: copia un bloque y cambia los colores. Los que no pongas salen de "noche".
+     estrellas   cuántas se ven (0 = ninguna, 1 = todas)
+     astro       el sol o la luna: dónde (0 a 1 del ancho y del alto), radio y colores [disco, halo]
+     vida        lo que vuela cerca del suelo: 'luciernagas' o 'mariposas'
+     claro       true si el cielo es claro: los textos de arriba llevan un fondo oscuro */
+const HORAS = {
+  noche: {
+    nombre: 'Noche', estrellas: 1, astro: null, vida: 'luciernagas', claro: false,
+    colores: {
+      cielo: ['#07071A', '#0E0E2C', '#171748', '#2A1C62', '#46247A'],   // de arriba abajo; abajo, un resplandor morado
+      bruma: COLOR_CIELO_MEZCLA, cuerda: '#8A8AC0',                       // con qué se mezclan los globos lejanos; las cuerdas
+      cordillera: '#231D55', nieve: '#C2B4E8', nieveSombra: '#8C7CC2',
+      montes: '#1A1846',
+      colinas: '#141C3A', bosque: '#0E1430',
+      palmaTronco: ['#A9A1C4', '#7E769E'], palmaHoja: ['#3F7F64', '#2B5C4C'],
+      tronco: ['#6E4E3A', '#4E3628', '#33231B'],
+      hojas: ['#3FA35E', '#2B7A4B', '#1C5236'],
+      guayacan: ['#FFE36E', '#F2BF2C', '#B9821A'],     // guayacán amarillo: luz, color, sombra
+      ocobo: ['#FFB6DE', '#EE78BA', '#A94C8E'],        // guayacán rosado: luz, color, sombra
+      frailejon: ['#D4E4C6', '#A2BC98', '#6F8A6A'], frailejonTronco: ['#7A6A58', '#4F4438'],
+      heliconia: ['#E8323C', '#FFD23B', '#2B7A4B'],
+      florecitas: ['#FF7AC8', '#FFD23B', '#F2F0FF', '#B57BFF', '#3BD4FF'],
+      pasto: ['#4DE08A', '#2FA05A', '#1F7A45'],
+      tierra: ['#3A2628', '#2C1C20', '#211518'], piedra: ['#5C4440', '#4A3434'],
+      nube: ['#30286C', '#4A3F8E'],
+      luciernaga: ['#EEFF8C', '#6F9A36'],
+    },
+  },
+  atardecer: {
+    nombre: 'Atardecer', estrellas: 0.35, astro: { x: 0.33, y: 0.62, r: 0.075, colores: ['#FFE9A0', '#FFC46B'] }, vida: 'luciernagas', claro: true,
+    colores: {
+      cielo: ['#2B1B5A', '#6A2C7E', '#C2456F', '#F47B55', '#FFB85F'],
+      bruma: '#A64C7C', cuerda: '#FFE0C8',
+      cordillera: '#6E3570', nieve: '#FFDCC2', nieveSombra: '#D08FA6',
+      montes: '#4E2860', colinas: '#3C2350', bosque: '#2C1A40',
+      palmaTronco: ['#E8BFA8', '#B0808A'], palmaHoja: ['#5C8A5A', '#3E6348'],
+      pasto: ['#8FCB62', '#5C9A4E', '#3E733F'],
+      tierra: ['#5A3430', '#452628', '#341C20'], piedra: ['#7E5850', '#653F3E'],
+      nube: ['#B0507E', '#FF9E86'],
+    },
+  },
+  dia: {
+    nombre: 'Día', estrellas: 0, astro: { x: 0.2, y: 0.27, r: 0.05, colores: ['#FFF6BF', '#FFE36E'] }, vida: 'mariposas', claro: true,
+    colores: {
+      cielo: ['#2F86DB', '#4BA3EC', '#74BFF6', '#A3DAFB', '#D2F0FB'],
+      bruma: '#A9D5F5', cuerda: '#3F4F80',
+      cordillera: '#7C9ACB', nieve: '#FFFFFF', nieveSombra: '#CBDCF3',
+      montes: '#5C93A8', colinas: '#64B26E', bosque: '#418D57',
+      palmaTronco: ['#F0E9DA', '#BFB39C'], palmaHoja: ['#3FA35E', '#2B7A4B'],
+      tronco: ['#9A7050', '#7A5238', '#573826'],
+      hojas: ['#74D166', '#3FA35E', '#2B7A4B'],
+      pasto: ['#7CE86F', '#4CBF58', '#319A49'],
+      tierra: ['#8F5F40', '#774B32', '#603A26'], piedra: ['#B08464', '#A07452'],
+      nube: ['#E4F2FD', '#FFFFFF'],
+    },
+  },
 };
+// Los colores en uso: los de la hora y, encima, los del lugar. Los llena prepararFondo().
+const PAISAJE = Object.assign({}, HORAS.noche.colores);
 
+// Con "auto", el fondo sigue el reloj de verdad.
+function horaDelFondo() {
+  const elegida = apariencia().hora;
+  if (elegida !== 'auto') return elegida;
+  const h = new Date().getHours();
+  return h >= 6 && h < 17 ? 'dia' : (h === 17 || h === 18 ? 'atardecer' : 'noche');
+}
+function usarColores(lugar, hora) {
+  Object.assign(PAISAJE, HORAS.noche.colores, HORAS[hora].colores, (LUGARES[lugar].colores || {})[hora]);
+}
+let fondoPintado = '';                    // qué lugar y qué hora se ven ahora
 function prepararFondo() {
-  const W = escena.ancho, H = escena.alto, ySuelo = escena.ySuelo;
-  escena.fondo = pintarCielo(W, H, ySuelo);
+  const W = escena.ancho, H = escena.alto, ySuelo = escena.ySuelo, lugar = apariencia().lugar, hora = horaDelFondo();
+  usarColores(lugar, hora);
+  cacheSprites.clear();                   // los globos lejanos se mezclan con el cielo, que pudo cambiar
+  fondoPintado = lugar + '|' + hora;
+  escena.lugar = LUGARES[lugar]; escena.hora = HORAS[hora];
+  document.body.classList.toggle('cielo-claro', escena.hora.claro);
 
+  escena.fondo = pintarCielo(W, H, ySuelo, escena.hora.astro);
   const paisaje = lienzoNuevo(W, H), c = paisaje.getContext('2d');
-  pintarCordillera(c, W, ySuelo);
-  pintarPalmas(c, W, ySuelo);
-  pintarColinas(c, W, ySuelo);
-  escena.arboles = pintarArboles(c, W, ySuelo);
-  pintarPlantas(c, W, ySuelo);
-  pintarSuelo(c, W, H, ySuelo, escena.arboles);
+  escena.decorado = escena.lugar.pintar(c, W, H, ySuelo, hora) || {};
+  escena.arboles = escena.decorado.arboles || [];
   escena.paisaje = paisaje;
 
   escena.horizonte = calcularHorizonte(c, W, H);
@@ -57,9 +114,22 @@ function prepararFondo() {
   prepararLuciernagas(W, ySuelo);
   escena.petalos = [];
 }
+// Si cambió el lugar o la hora (la elegiste, llegó de otra pestaña o anocheció), se pinta otra vez.
+function revisarFondo() {
+  if (escena.fondo && fondoPintado !== apariencia().lugar + '|' + horaDelFondo()) prepararFondo();
+}
+function pintarCordilleraColombiana(c, W, H, ySuelo) {
+  pintarCordillera(c, W, ySuelo);
+  pintarPalmas(c, W, ySuelo);
+  pintarColinas(c, W, ySuelo);
+  const arboles = pintarArboles(c, W, ySuelo);
+  pintarPlantas(c, W, ySuelo);
+  pintarSuelo(c, W, H, ySuelo, arboles);
+  return { arboles: arboles };
+}
 
 /* --- 1. Cielo --- */
-function pintarCielo(W, H, ySuelo) {
+function pintarCielo(W, H, ySuelo, astro) {
   const lz = lienzoNuevo(W, H), c = lz.getContext('2d');
   const colores = PAISAJE.cielo;
   const cortes = [0, 0.34, 0.55, 0.7, 0.83].map((f) => Math.round(ySuelo * f));
@@ -68,6 +138,12 @@ function pintarCielo(W, H, ySuelo) {
     c.fillRect(0, cortes[i], W, (i + 1 < cortes.length ? cortes[i + 1] : H) - cortes[i]);
   });
   for (let i = 1; i < colores.length; i++) tramar(c, W, cortes[i], colores[i], colores[i - 1]);
+  if (astro) {      // el sol: un disco plano con un halo de puntos
+    const x = Math.round(W * astro.x), y = Math.round(ySuelo * astro.y), r = Math.max(4, Math.round(ySuelo * astro.r)), halo = r + Math.max(2, Math.round(r * 0.4));
+    c.fillStyle = astro.colores[1];
+    for (let dy = -halo; dy <= halo; dy++) for (let dx = -halo; dx <= halo; dx++) if ((dx + dy) % 2 === 0 && dx * dx + dy * dy <= halo * halo) c.fillRect(x + dx, y + dy, 1, 1);
+    c.fillStyle = astro.colores[0]; dibujarDisco(c, x, y, r);
+  }
   return lz;
 }
 // El paso entre dos bandas: un tramado de píxeles en vez de un degradado
@@ -363,7 +439,7 @@ function prepararEstrellas(W, ySuelo) {
   // Muchas arriba, casi ninguna abajo, y nunca encima de una montaña o un árbol
   const azar = azarConSemilla(2026);
   escena.estrellas = [];
-  const cuantas = Math.round((W * ySuelo) / 620);
+  const cuantas = Math.round((W * ySuelo) / 620 * escena.hora.estrellas);
   for (let i = 0; i < cuantas; i++) {
     const r = azar();
     const s = {
@@ -418,8 +494,8 @@ function prepararLuciernagas(W, ySuelo) {
 // Un paso de animación del fondo: de vez en cuando cae un pétalo, y el viento lo lleva
 function actualizarFondo(dt) {
   const t = escena.tiempo;
-  if (escena.arboles && escena.petalos.length < 16 && Math.random() < dt * 1.6) {
-    const a = escena.arboles[Math.random() < 0.5 ? 0 : 1];
+  if (escena.arboles.length && escena.petalos.length < 16 && Math.random() < dt * 1.6) {
+    const a = escena.arboles[Math.floor(Math.random() * escena.arboles.length)];
     const angulo = Math.random() * 6.283, d = Math.sqrt(Math.random());
     escena.petalos.push({
       x: a.x + Math.cos(angulo) * a.r * 0.6 * d, y: a.y + Math.sin(angulo) * a.r * 0.35 * d + a.r * 0.2,
@@ -446,7 +522,7 @@ function dibujarCielo(c, t) {
       c.fillRect(s.x - 1, s.y, 1, 1); c.fillRect(s.x + 1, s.y, 1, 1); c.fillRect(s.x, s.y - 1, 1, 1); c.fillRect(s.x, s.y + 1, 1, 1);
     }
   }
-  if (escena.cometa) {
+  if (escena.cometa && escena.hora.estrellas) {
     const u = t - escena.cometa.t0, x = Math.round(escena.cometa.x + u * 70), y = Math.round(escena.cometa.y + u * 26);
     c.fillStyle = '#F2F0FF'; c.fillRect(x, y, 1, 1);
     c.fillStyle = '#9A9AC8'; c.fillRect(x - 2, y - 1, 2, 1);
@@ -461,7 +537,9 @@ function dibujarCielo(c, t) {
 }
 // Lo que va DELANTE del paisaje (pero detrás de los globos): luciérnagas y pétalos
 function dibujarVida(c, t) {
-  for (const l of escena.luciernagas) {
+  if (escena.lugar.mover) escena.lugar.mover(c, t, escena.decorado);
+  if (escena.hora.vida === 'mariposas') dibujarMariposas(c, t);
+  else for (const l of escena.luciernagas) {
     const brillo = Math.sin(t * l.ritmo + l.fase);
     if (brillo < 0.1) continue;   // apagada
     const x = Math.round(l.x + Math.sin(t * 0.31 * l.ritmo + l.fase) * l.radio + viento(l.x, l.y, t) * 2);
@@ -475,4 +553,14 @@ function dibujarVida(c, t) {
     const abierto = !p.enSuelo && Math.sin(t * 6 + p.fase) > 0;   // da vueltas mientras cae
     c.fillRect(Math.round(p.x), Math.round(p.y), abierto ? 2 : 1, 1);
   }
+}
+// De día, donde de noche hay luciérnagas: dos alas que se abren y se cierran
+function dibujarMariposas(c, t) {
+  escena.luciernagas.forEach((l, i) => {
+    if (i % 2) return;
+    const x = Math.round(l.x + Math.sin(t * 0.4 * l.ritmo + l.fase) * l.radio * 2.2), y = Math.round(l.y + Math.sin(t * 1.1 + l.fase * 2) * l.radio * 0.6);
+    c.fillStyle = PAISAJE.florecitas[i % PAISAJE.florecitas.length];
+    if (Math.floor(t * 7 + l.fase) % 2) { c.fillRect(x - 1, y - 1, 1, 2); c.fillRect(x + 1, y - 1, 1, 2); } else c.fillRect(x, y - 1, 1, 2);
+    c.fillStyle = '#2A1C18'; c.fillRect(x, y, 1, 1);
+  });
 }

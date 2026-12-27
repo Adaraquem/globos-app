@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="css/escena.css">
 <link rel="stylesheet" href="css/paneles.css">
 <link rel="stylesheet" href="css/rachas.css">
+<link rel="stylesheet" href="css/personalizar.css">
 </head>
 
 <body>
@@ -43,7 +44,7 @@
 
 <header id="marcador">
   <div class="celda">
-    <canvas id="retrato" width="10" height="10" role="img" aria-label="Ánimo del niño"></canvas>
+    <button id="boton-perfil" data-accion="personalizar" data-pestana="perfil" title="Personalizar (P)" aria-label="Personalizar"><canvas id="retrato" width="10" height="10" aria-hidden="true"></canvas></button>
     <div><span class="rotulo c-cian">EN MANO</span><span class="valor" id="m-mano">00/00</span></div>
   </div>
   <button class="celda centro" data-accion="fecha" aria-label="Fecha de hoy">
@@ -83,6 +84,7 @@
 <section id="rachas" role="dialog" aria-label="Rachas"></section>
 <div id="telon" class="cerrado" aria-hidden="true"></div>
 <input type="file" id="archivo-importar" accept="application/json,.json" hidden>
+<input type="file" id="archivo-foto" accept="image/*" hidden>
 
 <!-- =========================================================================
      PROGRAMA
@@ -101,7 +103,9 @@
 <!-- Escena (el dibujo en píxeles) -->
 <script src="js/06-dibujo.js"></script>
 <script src="js/07-fondo.js"></script>
+<script src="js/07b-lugares.js"></script>
 <script src="js/08-globos.js"></script>
+<script src="js/08b-ropa.js"></script>
 <script src="js/09-nino.js"></script>
 <script src="js/10-palomas.js"></script>
 <script src="js/11-escena.js"></script>
@@ -109,6 +113,7 @@
 <script src="js/12-interfaz.js"></script>
 <script src="js/13-paneles.js"></script>
 <script src="js/14-acciones.js"></script>
+<script src="js/14b-personalizar.js"></script>
 <script src="js/15-pruebas.js"></script>
 <script src="js/15b-cuenta.js"></script>
 <script src="js/15c-instalar.js"></script>

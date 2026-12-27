@@ -56,7 +56,9 @@ function pintarBarra() {
       '<button class="boton principal" data-accion="nuevo">+ GLOBO</button>' +
       '<button class="boton der" data-accion="abrir-padre">RACIMO</button>';
   } else {
-    $('barra').innerHTML = (soltados ? '<button class="boton suave izq" data-accion="archivo">ARCHIVO ' + soltados + '</button>' : '<span></span>') +
+    $('barra').innerHTML = '<div class="izq grupo"><button id="boton-vestir" data-accion="personalizar" title="Personalizar (P)" aria-label="Personalizar: ropa, fondo y perfil">' +
+      '<svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FF7AC8" d="M2 2h2v1h2V2h2v1h1v2H7v4H3V5H1V3h1z"/><path fill="#FFD23B" d="M3 6h4v1H3z"/></svg></button>' +
+      (soltados ? '<button class="boton suave" data-accion="archivo">ARCHIVO ' + soltados + '</button>' : '') + '</div>' +
       '<button class="boton principal' + (hayActivos ? '' : ' invita') + '" data-accion="nuevo">+ NUEVO GLOBO</button>' +
       '<button class="boton suave der" data-accion="sonido">SONIDO ' + (estado.dispositivo.sonido ? 'SÍ' : 'NO') + '</button>';
   }
@@ -114,8 +116,8 @@ function pintarVentana(desdeArriba) {
   const cuerpo = ventana.querySelector('.v-cuerpo');
   const desplazamiento = cuerpo && !desdeArriba ? cuerpo.scrollTop : 0;
   const globo = vista.tipo === 'globo' ? buscarGlobo(vista.id) : null;
-  const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', cuenta: '#3BD4FF', confirmar: '#FFD23B' };
-  ventana.style.setProperty('--acento', globo ? globo.color : (acentos[vista.tipo] || '#3BD4FF'));
+  const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', cuenta: '#3BD4FF', confirmar: '#FFD23B', personalizar: '#FF7AC8' };
+  ventana.style.setProperty('--acento', globo ? colorLegible(globo.color) : (acentos[vista.tipo] || '#3BD4FF'));
   ventana.innerHTML = PLANTILLAS[vista.tipo](vista);
   const nuevoCuerpo = ventana.querySelector('.v-cuerpo');
   if (nuevoCuerpo) nuevoCuerpo.scrollTop = desplazamiento;
@@ -124,6 +126,7 @@ function pintarVentana(desdeArriba) {
     c.clearRect(0, 0, lz.width, lz.height);
     c.drawImage(spriteGlobo(14, lz.dataset.color, lz.dataset.material, 0).lienzo, 0, 0);
   });
+  if (vista.tipo === 'personalizar') pintarMuestras();
 }
 function cabeza(tituloHtml, iconoHtml) {
   return '<div class="v-cabeza">' + (iconoHtml || '') + '<h2>' + tituloHtml + '</h2>' +

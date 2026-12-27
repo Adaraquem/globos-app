@@ -20,12 +20,13 @@ function spriteGlobo(d, color, material, nivel, inclinacion) {
   const margen = incl ? Math.ceil(alto * 0.25) + 1 : 0;   // espacio para que quepa girado
   const lz = lienzoNuevo(d + margen * 2, alto + nudo + margen * 2);
   const c = lz.getContext('2d');
-  const cielo = aRgb(COLOR_CIELO_MEZCLA), puro = aRgb(color);
+  const cielo = aRgb(PAISAJE.bruma), puro = aRgb(color);
   const desvaido = (nivel / 10) * MEZCLA_MAXIMA;          // se mezcla con el cielo según la altura
-  const esVidrio = material === 'vidrio';
+  const esVidrio = material === 'vidrio', esOscuro = claridad(puro) < 0.3;
   const base = aCss(mezclaRgb(esVidrio ? mezclaRgb(puro, cielo, 0.28) : puro, cielo, desvaido));
   const sombra = aCss(mezclaRgb(mezclaRgb(puro, aRgb('#07071A'), esVidrio ? 0.5 : 0.34), cielo, desvaido));
   const luz = aCss(mezclaRgb(mezclaRgb(puro, [255, 255, 255], 0.62), cielo, desvaido));
+  const borde = esVidrio ? luz : aCss(mezclaRgb(mezclaRgb(puro, [255, 255, 255], 0.35), cielo, desvaido));
   const rx = d / 2, ry = alto / 2;
   const seno = Math.sin(incl), coseno = Math.cos(incl);
   // De un píxel de la imagen a coordenadas del globo derecho (centro en 0,0)…
@@ -51,8 +52,8 @@ function spriteGlobo(d, color, material, nivel, inclinacion) {
         const sx = (p[0] + d * 0.16) / rx, sy = (p[1] + alto * 0.14) / ry;
         if (sx * sx + sy * sy > 1) color = sombra;
       }
-      // el vidrio se reconoce por su borde claro
-      if (esVidrio && d >= 6 && (!dentro(x - 1, y) || !dentro(x + 1, y) || !dentro(x, y - 1) || !dentro(x, y + 1))) color = luz;
+      // el vidrio se reconoce por su borde claro; un globo muy oscuro lleva uno para no perderse en la noche
+      if ((esVidrio || esOscuro) && d >= 6 && (!dentro(x - 1, y) || !dentro(x + 1, y) || !dentro(x, y - 1) || !dentro(x, y + 1))) color = borde;
       c.fillStyle = color; c.fillRect(x, y, 1, 1);
     }
   }
@@ -79,7 +80,7 @@ function dibujarGlobo(c, cx, cy, d, color, material, h, texto, inclinacion) {
     const caben = Math.min(texto.length, Math.floor((d - 1) / 4));
     if (caben > 0) {
       const t = texto.slice(0, caben);
-      dibujarTexto(c, t, Math.round(cx - anchoTexto(t) / 2), Math.round(cy - 3), '#07071A');
+      dibujarTexto(c, t, Math.round(cx - anchoTexto(t) / 2), Math.round(cy - 3), claridad(aRgb(color)) < 0.3 ? '#F2F0FF' : '#07071A');
     }
   }
 }

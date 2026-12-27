@@ -106,6 +106,13 @@ const acciones = {
     sonido.toque();
   },
 
+  'elegir-color'(el, e, color) {
+    if (!vista || !vista.borrador) return;
+    vista.borrador.color = color || el.dataset.valor;
+    marcarColor(el.closest('[data-paleta]'), vista.borrador.color);
+    if (!color) sonido.toque();
+  },
+
   motivo(el) {
     const pendiente = motivoPendiente;
     if (!pendiente) { cerrarPregunta(); return; }
@@ -280,6 +287,7 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.dataset) return;
+  if (el.dataset.color) { acciones[el.dataset.color](el, e, el.value.toUpperCase()); return; }      // "Otro color…"
   if (el.dataset.deslizador === 'compensacion') {
     const g = buscarGlobo(el.dataset.id);
     if (!g) return;
@@ -321,6 +329,7 @@ document.addEventListener('change', (e) => {
 lienzo.addEventListener('click', (e) => {
   const v = globoEn(e.clientX, e.clientY);
   if (v) { abrirElemento(v.item); return; }
+  if (tocaAlMuneco(e.clientX, e.clientY) && estado.globos.some((g) => g.estadoGlobo === 'activo')) { acciones.personalizar(); return; }
   if (vista) { cerrarVentana(); return; }
   if (!estado.globos.some((g) => g.estadoGlobo === 'activo')) acciones.nuevo();   // pantalla de título: tocar infla el primero
 });
@@ -328,11 +337,11 @@ lienzo.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   const v = globoEn(e.clientX, e.clientY);
   escena.seleccion = v ? v.clave : null;
-  lienzo.style.cursor = v ? 'pointer' : 'default';
+  lienzo.style.cursor = v || tocaAlMuneco(e.clientX, e.clientY) ? 'pointer' : 'default';
 });
 lienzo.addEventListener('pointerleave', () => { escena.seleccion = null; });
 
-// Teclado: flechas para elegir globo, Enter para abrirlo, N para uno nuevo, Esc para cerrar
+// Teclado: flechas para elegir globo, Enter para abrirlo, N para uno nuevo, P para personalizar, Esc para cerrar
 const CODIGO_SECRETO = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 let teclasRecientes = [];
 document.addEventListener('keydown', (e) => {
@@ -361,6 +370,9 @@ document.addEventListener('keydown', (e) => {
     if (v) { abrirElemento(v.item); e.preventDefault(); }
   } else if (e.key === 'n' || e.key === 'N' || e.key === '+') {
     acciones.nuevo();
+    e.preventDefault();
+  } else if (e.key === 'p' || e.key === 'P') {
+    acciones.personalizar();
     e.preventDefault();
   }
 });

@@ -289,8 +289,8 @@ function dibujarEscena() {
   const c = ctx, t = escena.tiempo, W = escena.ancho;
   c.drawImage(escena.fondo, 0, 0);
   dibujarCielo(c, t);                 // estrellas, cometa y nubes
-  c.drawImage(escena.paisaje, 0, 0);  // montañas, palmas, guayacanes, plantas y suelo
-  dibujarVida(c, t);                  // luciérnagas y pétalos
+  c.drawImage(escena.paisaje, 0, 0);  // el lugar elegido: montañas o edificios, plantas y suelo
+  dibujarVida(c, t);                  // lo que se mueve en ese lugar, luciérnagas y pétalos
 
   const items = Object.keys(escena.vis).map((k) => escena.vis[k]).filter((v) => v.geo);
   items.sort((a, b) => b.h - a.h);   // los lejanos primero, los cercanos encima
@@ -301,7 +301,7 @@ function dibujarEscena() {
     if (ciclo < 6.5) {
       const x = Math.round(-14 + (ciclo / 6.5) * (W + 28)), y = Math.round(escena.yMano - 22 + Math.sin(ciclo * 2.2) * 5);
       const color = PALETA_GLOBOS[Math.floor(t / 11) % PALETA_GLOBOS.length];
-      c.fillStyle = '#8A8AC0'; dibujarLinea(c, x - 15, y - 3, x, y + 3);
+      c.fillStyle = PAISAJE.cuerda; dibujarLinea(c, x - 15, y - 3, x, y + 3);
       dibujarGlobo(c, x - 15, y - 9, 9, color, 'caucho', 0, '', -0.2);
       dibujarPaloma(c, x, y + 3, Math.floor(t * 8) % 2, false, 'titulo' + Math.floor(t / 11));
     }
@@ -323,7 +323,7 @@ function dibujarEscena() {
   }
 
   // Cuerdas: las de los globos en la mano llegan al niño; las de los elevados cuelgan sueltas
-  c.fillStyle = '#8A8AC0';
+  c.fillStyle = PAISAJE.cuerda;
   for (const v of items) if (v.cuerda) dibujarCuerda(c, v.cuerda);
 
   // Globos

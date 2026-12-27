@@ -178,6 +178,22 @@ function plantillaGlobo(v) {
   return html + '</div>';
 }
 
+/* --- Elegir un color: los de siempre, la paleta amplia y "otro color", el selector del sistema ---
+   accion: qué función de "acciones" recibe el color (en data-valor o en el value del selector). */
+function htmlPaleta(elegido, accion, rapidos) {
+  const igualA = (c) => c.toLowerCase() === (elegido || '').toLowerCase();
+  const muestra = (c) => '<button type="button" class="muestra' + (igualA(c) ? ' elegido' : '') + '" style="--c:' + c + '" data-accion="' + accion + '" data-valor="' + c + '" aria-label="Color ' + c + '"></button>';
+  return '<div class="paleta" data-paleta><div class="muestras">' + rapidos.map(muestra).join('') + '</div>' +
+    '<div class="tonos">' + PALETA_AMPLIA.map((fila) => fila.map(muestra).join('')).join('') + '</div>' +
+    '<label class="otro-color"><input type="color" data-color="' + accion + '" value="' + (elegido || '#FFFFFF').toLowerCase() + '"><span>Otro color…</span><b>' + (elegido || '') + '</b></label></div>';
+}
+// Marca el color elegido sin repintar el panel
+function marcarColor(paleta, color) {
+  for (const m of paleta.querySelectorAll('.muestra')) m.classList.toggle('elegido', m.dataset.valor.toLowerCase() === color.toLowerCase());
+  paleta.querySelector('input[type=color]').value = color.toLowerCase();
+  paleta.querySelector('.otro-color b').textContent = color.toUpperCase();
+}
+
 /* --- 6.3 Crear o editar un globo. Solo el nombre es obligatorio. --- */
 function plantillaFormulario(v) {
   const g = v.id ? buscarGlobo(v.id) : null;
@@ -195,8 +211,7 @@ function plantillaFormulario(v) {
   let html = cabeza(g ? 'EDITAR GLOBO' : 'NUEVO GLOBO') + '<div class="v-cuerpo"><form data-form="globo" class="bloque" autocomplete="off">';
   html += '<label class="campo"><span>Nombre</span><input type="text" name="nombre" maxlength="40" required placeholder="Ej.: Familia" enterkeyhint="done" value="' + escapar(g ? g.nombre : '') + '"></label>';
   html += '<p class="error-suave oculto" id="error-nombre"></p>';
-  html += '<span class="rotulo-campo">Color</span><div class="muestras">' + PALETA_GLOBOS.map((c) =>
-    '<button type="button" class="muestra' + elegido(c === b.color) + '" style="--c:' + c + '" data-accion="elegir" data-campo="color" data-valor="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div>';
+  html += '<span class="rotulo-campo">Color</span>' + htmlPaleta(b.color, 'elegir-color', PALETA_GLOBOS);
 
   html += '<details' + (g ? ' open' : '') + '><summary>Más opciones</summary>';
   html += '<span class="rotulo-campo">Ritmo</span><div class="ritmo"><input type="number" name="n" min="1" max="99" value="' + (g ? g.periodicidadN : 1) + '" aria-label="Acciones"> acciones cada ' +
