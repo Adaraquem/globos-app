@@ -8,6 +8,12 @@ Doble clic en `index.html`. Se abre en el navegador y funciona. No hay que insta
 
 Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro dispositivo, empieza vacía (ver "Copia" más abajo), salvo que uses la nube.
 
+## Instalarla como app
+
+En su dirección publicada se puede instalar en el celular y en el computador: queda con su ícono, abre en su propia ventana y funciona sin red. El botón **INSTALAR** está en la pantalla de título y en el panel de la nube; en iPhone muestra los pasos de Safari. No sale si ya está instalada ni con doble clic. La guía: [docs/guia-fase-4.md](docs/guia-fase-4.md).
+
+Se actualiza sola: abre siempre lo que tiene guardado y, si publicaste algo nuevo, lo usa la próxima vez que la abras o vuelvas a ella.
+
 ## La nube (opcional)
 
 Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen solos en tus otros dispositivos. Se entra con el botón de la nube, arriba a la derecha. Ese botón solo aparece cuando hay un servidor configurado y la app se abre desde una dirección web, no con doble clic. Las guías para encenderlo: [docs/guia-fase-2.md](docs/guia-fase-2.md) y [docs/guia-fase-3.md](docs/guia-fase-3.md).
@@ -53,10 +59,13 @@ La app está repartida en varios archivos para que sea fácil encontrar cada cos
 ```
 globos-app/
 ├── index.html                ← estructura y lista de archivos, en orden
+├── manifest.webmanifest      ← nombre, colores e íconos de la app instalada
+├── sw.js                     ← guarda la app en el dispositivo para que abra sin red
 ├── pruebas.html              ← pruebas automáticas de la mecánica y los datos (doble clic)
 ├── pruebas/                  ← las pruebas, por tema
 ├── css/
-│   ├── base.css              ← colores, tipografías y botones
+│   ├── tipografias.css       ← de dónde sale cada tipografía
+│   ├── base.css              ← colores, qué tipografía usa cada cosa y botones
 │   ├── escena.css            ← lienzo, marcador de arriba, título, barra de abajo
 │   ├── paneles.css           ← paneles, formularios, tareas y la pregunta del rescate
 │   └── rachas.css            ← la pantalla de rachas
@@ -82,9 +91,12 @@ globos-app/
 │   ├── 14-acciones.js        ← qué hace cada botón, formulario, tecla y toque
 │   ├── 15-pruebas.js         ← el panel de pruebas oculto
 │   ├── 15b-cuenta.js         ← el panel CUENTA: iniciar y cerrar sesión, elegir globos, avisos de sincronización
+│   ├── 15c-instalar.js       ← el botón INSTALAR, y poner al día la app instalada
 │   ├── 16-rachas.js          ← la pantalla de rachas (los días en la mano)
 │   ├── 17-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
 │   └── vendor/               ← la librería de Supabase (versión fija, no se edita)
+├── fuentes/                  ← las tipografías, con su licencia
+├── iconos/                   ← los íconos de la app y el programa que los dibuja
 ├── supabase/                 ← el servidor: tablas y permisos (migrations/) y sus pruebas (pruebas/)
 ├── docs/                     ← el plan del backend y las guías para encender la nube
 └── Guia-Estetica-Gemini/     ← imagen de referencia para la estética
@@ -104,6 +116,7 @@ globos-app/
 | Los árboles, las plantas o las montañas | `js/07-fondo.js` |
 | Qué tanto rebotan los globos, la fuerza del viento, las cuerdas | `js/08-globos.js` (`FISICA` y `viento`) |
 | El dibujo del niño o sus caras | `js/09-nino.js` (`NINO`, `COLORES_NINO`, `dibujarNino`) |
+| El ícono de la app instalada | `iconos/dibujar.mjs`: cambia las letras y corre `node iconos/dibujar.mjs` |
 | Las palomas o los gorros | `js/10-palomas.js` (`PALOMA_CUERPO`, `ESPECIES_PALOMA`, `GORROS`) |
 | Qué tan fluida es la animación | `js/11-escena.js` (`CUADROS_POR_SEGUNDO`) |
 | Los textos de los paneles | `js/13-paneles.js` |
@@ -129,8 +142,8 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 ### Reglas para no romper nada
 
 1. **El orden de los archivos importa.** `index.html` los carga de arriba abajo, y un archivo puede usar lo que definen los de arriba. `17-arranque.js` va siempre al final.
-2. **Si creas un archivo nuevo**, agrégalo en `index.html` con una línea `<script src="js/…"></script>` en el lugar que le toca.
-3. **Si la app queda en blanco**, abre la consola del navegador (F12, pestaña *Console*). Un error como `X is not defined` casi siempre quiere decir que falta un archivo en `index.html` o que está en un orden equivocado.
+2. **Si creas un archivo nuevo**, agrégalo en `index.html` con una línea `<script src="js/…"></script>` en el lugar que le toca. Con eso también queda guardado para abrir sin red.
+3. **Si la app queda en blanco**, abre la consola del navegador (F12, pestaña *Console*). Un error como `X is not defined` casi siempre quiere decir que falta un archivo en `index.html` o que está en un orden equivocado. Con doble clic siempre sale en rojo que no se pudo leer `manifest.webmanifest`: es normal, solo sirve en la dirección publicada.
 4. **Son scripts normales, no "módulos".** Así la app funciona con doble clic, sin servidor. No hace falta (ni conviene) cambiarlos a `type="module"`.
 
 ### Pruebas
@@ -138,6 +151,8 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 Abre `pruebas.html` con doble clic: arriba dice **TODO BIEN** o cuántas fallaron. No toca tus globos, porque usa un almacenamiento de mentira. Conviene correrlas después de cambiar `js/01` a `js/04`.
 
 Las del servidor están aparte y necesitan Node: `npm --prefix supabase/pruebas ci` una vez, y después `npm --prefix supabase/pruebas test`. Corren las migraciones y las pruebas de sincronización de la app en un Postgres de prueba, sin Docker y sin tocar tu proyecto. Hay que correrlas después de cambiar `supabase/migrations/` o `js/02c-sincronizacion.js`.
+
+Las de abrir sin red también necesitan Node, pero nada más: `node pruebas/instalable.mjs`. Hay que correrlas después de cambiar `sw.js` o de agregar archivos. En `localhost` la app no se guarda para abrir sin red, para que siempre veas tus cambios; si necesitas probarlo ahí, ábrela con `?instalable` al final de la dirección y, al terminar, quítala en F12 → *Application → Service workers → Unregister*.
 
 Si cambias una regla del juego **a propósito**, van a fallar las de "Vidas completas": comparan con cinco partidas grabadas antes del cambio (`pruebas/02-referencia.js`).
 
@@ -167,4 +182,3 @@ El diseño vive en el wiki (`../LLM_Wiki`). Regla: todo cambio de diseño pasa p
 ## Lo que todavía no hace
 
 - No se conecta con Google Tasks. El código deja preparado el lugar (`AlmacenGoogleTasks` en `js/02-almacenamiento.js`), sin construir.
-- No se puede instalar como app ni abrir su dirección publicada sin red (fase 4).

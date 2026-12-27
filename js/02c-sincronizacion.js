@@ -180,6 +180,7 @@ const AlmacenSincronizado = {
     await AlmacenLocal.preparar();
     if (!nube.disponible()) return false;
     try {
+      if (nube.sinRed()) throw new Error('No hay red.');      // si la sesión venció, renovarla tardaría los 6 segundos
       this.usuario = await conLimite(nube.usuario(), 6000);
     } catch (error) {
       if (this.vinculado()) this._fallo(error); else this.anotarProblema(error);

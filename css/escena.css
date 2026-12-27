@@ -78,7 +78,7 @@
 #titulo .lema { margin: 22px 0 0; font-family: var(--f-datos); font-size: 22px; color: var(--tenue); letter-spacing: 1px; }
 #titulo .parpadeo { margin: 26px 0 0; font-family: var(--f-arcade); font-size: 10px; color: var(--amarillo); animation: parpadeo 1s steps(1) infinite; }
 #titulo .jugador { margin: 18px 0 0; font-family: var(--f-arcade); font-size: 8px; color: var(--cian); }
-#titulo .boton { margin: 22px 0 0; pointer-events: auto; font-size: 10px; }
+#titulo .boton { margin: 22px 5px 0; pointer-events: auto; font-size: 10px; }
 @keyframes parpadeo { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
 
 /* ---- Avisos breves y etiqueta del globo señalado ---- */

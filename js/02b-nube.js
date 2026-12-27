@@ -44,6 +44,7 @@ const nube = {
     return cual.url && cual.clave ? cual : null;
   },
   disponible() { return !!this.datos(); },
+  sinRed() { return navigator.onLine === false; },      // modo avión. Que diga que hay red no garantiza que llegue.
 
   async conectar() {
     if (this.cliente || !this.disponible()) return;

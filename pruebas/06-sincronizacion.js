@@ -67,14 +67,15 @@ function servidorDeMentira(hora) {
 }
 let crearServidor = servidorDeMentira;      // supabase/pruebas/ pone aquí uno de verdad
 
-// "caida" = sin red. "seCorta" = el servidor lo recibió, pero la respuesta se perdió.
+// "avion" = el dispositivo sabe que no tiene red. "caida" = la hay, pero no llega. "seCorta" = el servidor lo recibió, pero la respuesta se perdió.
 // "adelanto" = cuánto está adelantado el reloj de este dispositivo frente al del servidor.
 function montarNube() {
-  const n = { subidas: [], llamadas: 0, caida: false, seCorta: false, adelanto: 0, usuario: YO, alSubir: null };
+  const n = { subidas: [], llamadas: 0, avion: false, caida: false, seCorta: false, adelanto: 0, usuario: YO, alSubir: null };
   const servidor = crearServidor(() => Date.now() - n.adelanto);
   n.bajar = servidor.bajar;
   Object.assign(nube, {
     disponible: () => true,
+    sinRed: () => n.avion,
     async usuario() { return n.usuario; },
     async bajar() { if (n.caida) throw new Error('sin red'); return servidor.bajar(); },
     async sincronizar(cambios, dispositivo, desde, reemplazar) {
@@ -240,6 +241,13 @@ conNube('lo pendiente sobrevive a cerrar la app y se sube al volver la red', asy
   n.caida = false;
   await usarDispositivo('A');
   igual([estado.acciones.map((a) => a.titulo), pendientes(), (await n.bajar()).acciones.length], [['Sin red'], 0, 1]);
+});
+conNube('en modo avión abre enseguida con la copia local, sin preguntarle nada a la nube', async (n) => {
+  crearGlobo({ nombre: 'A' }); await estrenar();
+  let preguntas = 0; const antes = n.llamadas;
+  n.avion = true; nube.usuario = async () => { preguntas++; return YO; };
+  await usarDispositivo('A');
+  igual([preguntas, n.llamadas - antes, estado.globos.length, AlmacenSincronizado.vinculado(), !!AlmacenSincronizado.problema], [0, 0, 1, true, true]);
 });
 // El criterio de "hecho" de la fase 3
 conNube('una tarea completada sin red en el celular rehace las alturas en el computador', async (n) => {

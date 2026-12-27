@@ -81,13 +81,17 @@ function plantillaCuenta() {
       parrafo((n ? 'Hay cambios de este dispositivo sin subir.' : 'Todo lo de este dispositivo está en la nube.') + (v.ultimaVez && !v.reemplazar ? ' Última sincronización: ' + haceCuanto(v.ultimaVez) + '.' : '')) +
       (problema ? parrafo(escapar(problema)) : '') +
       parrafo('Se sincroniza solo: al abrir la app, al volver a ella y después de cada cambio.', true) +
-      '<div class="botones">' + (A.usuario ? '' : boton('entrar', 'INICIAR SESIÓN', 'principal')) + boton('sincronizar', 'SINCRONIZAR AHORA') + boton('salir', 'CERRAR SESIÓN', 'suave') + '</div>';
+      '<div class="botones">' + (A.usuario || (A.problema && !A.problema.sinSesion) ? '' : boton('entrar', 'INICIAR SESIÓN', 'principal')) + boton('sincronizar', 'SINCRONIZAR AHORA') + boton('salir', 'CERRAR SESIÓN', 'suave') + '</div>';
   } else {
     html += parrafo('Inicia sesión para tener los mismos globos en el celular y en el computador.') +
       parrafo('Sin sesión la app funciona igual, solo en este dispositivo.', true) + (problema ? parrafo(escapar(problema)) : '') +
       '<div class="botones">' + boton('entrar', 'INICIAR SESIÓN CON GOOGLE', 'principal') + '</div>';
   }
-  return html + '</div></div>';
+  html += '</div>';
+  if (!cuentaOcupada && !A.porElegir() && sePuedeInstalar()) {
+    html += '<div class="bloque">' + parrafo('Instala GLOBOS para abrirla desde su ícono, también sin red.') + '<div class="botones">' + boton('instalar', 'INSTALAR') + '</div></div>';
+  }
+  return html + '</div>';
 }
 PLANTILLAS.cuenta = plantillaCuenta;
 

@@ -1,0 +1,7 @@
+/* GLOBOS — css/tipografias.css   Las tres tipografías, copiadas de Google Fonts en fuentes/.
+   Son libres (licencia OFL, junto a cada una). Traen las letras del español y del resto de
+   Europa occidental; un carácter que no esté se ve con la letra del dispositivo. */
+@font-face { font-family: 'Press Start 2P'; font-weight: 400; font-display: swap; src: url(../fuentes/press-start-2p.woff2) format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 400; font-display: swap; src: url(../fuentes/silkscreen-400.woff2) format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 700; font-display: swap; src: url(../fuentes/silkscreen-700.woff2) format('woff2'); }
+@font-face { font-family: 'VT323'; font-weight: 400; font-display: swap; src: url(../fuentes/vt323.woff2) format('woff2'); }
