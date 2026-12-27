@@ -61,8 +61,27 @@ function pintarBarra() {
       '<button class="boton suave der" data-accion="sonido">SONIDO ' + (estado.dispositivo.sonido ? 'SÍ' : 'NO') + '</button>';
   }
 }
+// ¿Hay algo a medio escribir en el panel? Pintarlo otra vez lo borraría.
+function escribiendo() {
+  if (!vista) return false;
+  return vista.tipo === 'formulario' || vista.tipo === 'confirmar' || !!vista.tareaAbierta ||
+    Array.from(ventana.querySelectorAll('input, textarea')).some((c) => c === document.activeElement || c.value !== c.defaultValue);
+}
+// ¿Cambiaste este campo desde que se pintó? Al guardar, lo que no tocaste se deja como
+// esté: pudo cambiar en otro dispositivo mientras tenías el formulario abierto.
+function seCambio(campo) {
+  if (campo.tagName !== 'SELECT') return campo.value !== campo.defaultValue;
+  return campo.selectedIndex !== Math.max(0, Array.from(campo.options).findIndex((o) => o.defaultSelected));      // si ninguna venía marcada, es la primera
+}
+// Llegaron cambios de otro dispositivo (o de otra pestaña) con la app abierta.
+function mostrarLoQueLlego() {
+  if (vista && vista.id && !buscarGlobo(vista.id)) { cerrarVentana(true); avisar('Ese globo ya no está: se quitó en otro dispositivo.'); }
+  const preguntado = motivoPendiente && buscarGlobo(motivoPendiente.globoId);
+  if (motivoPendiente && !(preguntado && preguntado.rescate && preguntado.estadoGlobo === 'activo')) cerrarPregunta();
+  refrescar(escribiendo());
+}
 // Vuelve a pintar todo lo que depende de los datos
-function refrescar() {
+function refrescar(sinVentana) {
   const animoNuevo = animoDelNino();
   if (animoNuevo !== escena.animo) {
     escena.animo = animoNuevo;
@@ -73,7 +92,7 @@ function refrescar() {
   pintarMarcador();
   pintarBarra();
   $('titulo').classList.toggle('oculto', estado.globos.some((g) => g.estadoGlobo === 'activo'));
-  if (vista) pintarVentana();
+  if (vista && !sinVentana) pintarVentana();
   for (const repintar of alRefrescar) repintar();
 }
 

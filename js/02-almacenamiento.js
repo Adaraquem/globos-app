@@ -113,6 +113,13 @@ const AlmacenLocal = {
   async guardarAjustes(ajustes) { this._escribir('ajustes', ajustes); },
   async leerDispositivo() { return this._leer('dispositivo', {}); },
   async guardarDispositivo(dispositivo) { this._escribir('dispositivo', dispositivo); },
+  // Todo lo guardado, de una sola vez y sin esperas
+  leerTodo() {
+    const datos = {};
+    for (const nombre of ['globos', 'calculos', 'acciones', 'motivos', 'rescates']) datos[nombre] = this._leer(nombre, []);
+    for (const nombre of ['ajustes', 'dispositivo']) datos[nombre] = this._leer(nombre, {});
+    return datos;
+  },
   async reemplazarTodo(datos) {
     for (const nombre of ['calculos', 'acciones', 'motivos', 'rescates']) this._escribir(nombre, datos[nombre] || []);
     for (const nombre of ['ajustes', 'dispositivo']) this._escribir(nombre, datos[nombre] || {});
@@ -134,6 +141,7 @@ const AlmacenLocal = {
      - Si no cambió nada desde la última vez, no se escribe.
      - Si una escritura falla, el cambio NO se pierde: se queda de primero y se
        vuelve a intentar con el próximo cambio o con terminar().
+     - Si lo guardado cambia por fuera (la nube, otra pestaña), entra por recibir().
    terminar() espera a que no quede nada pendiente. Devuelve false si algo falló. */
 function conCola(destino) {
   const pendientes = new Map();   // clave → { metodo, texto }
@@ -202,6 +210,14 @@ function conCola(destino) {
     guardarDispositivo(dispositivo) { encolar('dispositivo', 'guardarDispositivo', dispositivo); },
     reemplazarTodo(datos) { return encolarTotal('reemplazarTodo', datos); },
     borrarTodo() { return encolarTotal('borrarTodo'); },
+    // Espera a que no quede nada por escribir y llama a "aplicar", que no puede tener
+    // esperas: así ningún toque tuyo cae en la mitad y se pierde. false = no se pudo.
+    async recibir(aplicar) {
+      while (pendientes.size || trabajo) if (!(await terminar())) return false;
+      escrito.clear();
+      aplicar();
+      return true;
+    },
   };
 }
 

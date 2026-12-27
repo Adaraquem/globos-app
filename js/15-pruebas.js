@@ -37,6 +37,21 @@ function crearGlobosDePrueba() {
   recalcularTodo();
   refrescar();
 }
+// Con la sesión iniciada, importar y borrar llegan a todos los dispositivos: antes se guarda
+// una copia y hay que escribir la palabra.
+function confirmarEnTodos(titulo, texto, datos) {
+  abrirVentana({
+    tipo: 'confirmar', titulo: titulo, si: titulo, escribir: 'BORRAR', volverA: { tipo: 'pruebas' }, texto: texto + ' Antes se descarga una copia de lo que hay ahora.',
+    alAceptar: async () => {
+      cerrarVentana(true);
+      exportarCopia();
+      avisar('Guardando una copia antes de seguir…');
+      await new Promise((seguir) => setTimeout(seguir, 1500));      // recargar enseguida cortaría la descarga
+      if (await almacen.reemplazarTodo(Object.assign({}, datos, { dispositivo: estado.dispositivo }))) location.reload();
+      else avisar('No se pudo guardar el cambio. Inténtalo de nuevo.');
+    },
+  });
+}
 function exportarCopia() { descargarCopia(datosDeCopia(), 'globos-copia-'); }
 function descargarCopia(datos, nombre) {
   const enlace = document.createElement('a');
@@ -55,6 +70,11 @@ $('archivo-importar').addEventListener('change', async (e) => {
     let contenido = null;
     try { contenido = JSON.parse(await archivo.text()); } catch (error) { /* no es JSON: leerCopia lo dice */ }
     const datos = leerCopia(contenido);
+    if (AlmacenSincronizado.vinculado()) {
+      if ((datos.dispositivo || {}).desfaseDias) throw new Error('Esa copia se hizo con el reloj de pruebas adelantado: tiene fechas que no han pasado. No puede ir a la nube.');
+      confirmarEnTodos('IMPORTAR COPIA', 'Esto reemplaza todo lo que hay en tu cuenta por la copia (' + plural(datos.globos.length, 'globo', 'globos') + '), en la nube y en todos tus dispositivos.', datos);
+      return;
+    }
     abrirVentana({
       tipo: 'confirmar', titulo: 'IMPORTAR COPIA', si: 'REEMPLAZAR', volverA: { tipo: 'pruebas' },
       texto: 'Esto reemplaza todo lo que hay ahora en este navegador por la copia (' + plural(datos.globos.length, 'globo', 'globos') + '). No se puede deshacer.',
@@ -105,7 +125,8 @@ function plantillaPruebas() {
     '<button class="boton" data-accion="exportar">EXPORTAR COPIA</button>' +
     '<button class="boton" data-accion="importar">IMPORTAR COPIA</button>' +
     '<button class="boton suave" data-accion="borrar-todo">BORRAR TODO</button></div>' +
-    '<p class="dato tenue">La copia sirve para guardar tus datos o pasarlos del celular al computador.</p></div>';
+    '<p class="dato tenue">La copia sirve para guardar tus datos o pasarlos del celular al computador.' +
+    (AlmacenSincronizado.vinculado() ? ' Con la sesión iniciada, importar y borrar cambian la nube y todos tus dispositivos.' : '') + '</p></div>';
   return html + '</div>';
 }
 

@@ -10,12 +10,15 @@ Los datos se guardan en ese navegador. Si la abres en otro navegador o en otro d
 
 ## La nube (opcional)
 
-Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen en tus otros dispositivos **al abrir la app**. Se entra con el botón de la nube, arriba a la derecha. Ese botón solo aparece cuando hay un servidor configurado y la app se abre desde una dirección web, no con doble clic. Todavía no hay ninguno: [docs/guia-fase-2.md](docs/guia-fase-2.md) explica cómo crearlo.
+Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen solos en tus otros dispositivos. Se entra con el botón de la nube, arriba a la derecha. Ese botón solo aparece cuando hay un servidor configurado y la app se abre desde una dirección web, no con doble clic. Las guías para encenderlo: [docs/guia-fase-2.md](docs/guia-fase-2.md) y [docs/guia-fase-3.md](docs/guia-fase-3.md).
 
 - La primera vez en cada dispositivo eliges con qué globos quedarte. No se mezclan: los otros se descargan como copia.
-- Sin red se sigue usando igual. Lo pendiente se sube con el siguiente cambio, al volver a la app o al abrirla.
-- Si editas **lo mismo** en dos dispositivos sin recargar, gana el último que se subió.
-- Con la sesión iniciada no se puede adelantar el reloj, crear globos de prueba, importar ni borrar todo: cambiaría la nube.
+- Se sincroniza al abrir la app, al volver a ella, 2 segundos después de cada cambio, cada 5 minutos y con **SINCRONIZAR AHORA**.
+- Sin red se sigue usando igual. Lo pendiente queda guardado y se sube cuando vuelve la red.
+- Si todo va bien no se ve nada. Un **!** sobre la nube avisa de un problema: amarillo si se arregla solo (sin red), rojo si necesita que hagas algo.
+- Si cambias lo mismo en dos dispositivos, gana **el último cambio, campo por campo**: el título de uno y la nota del otro se conservan los dos. Quitar una tarea le gana a editarla.
+- **IMPORTAR COPIA** y **BORRAR TODO** cambian la nube y todos tus dispositivos. Antes descargan una copia y piden escribir "BORRAR".
+- Con la sesión iniciada no se puede adelantar el reloj ni crear globos de prueba.
 
 ## Cómo se usa
 
@@ -62,7 +65,7 @@ globos-app/
 │   ├── 01-configuracion.js   ← números de las fórmulas, paleta de globos, textos, opciones de repetición
 │   ├── 02-almacenamiento.js  ← la ÚNICA parte que guarda y lee datos (localStorage), con su cola
 │   ├── 02b-nube.js           ← la ÚNICA parte que habla con Supabase; aquí van su dirección y su clave pública
-│   ├── 02c-sincronizacion.js ← qué se sube, qué se baja y cuándo
+│   ├── 02c-sincronizacion.js ← qué se sube, qué se baja, cuándo, y los reintentos
 │   ├── 03-estado.js          ← los datos en memoria, el reloj de la app, cargar y copiar
 │   ├── 04-mecanica.js        ← el corazón: subida, rescate, racimos (CES), ánimo, bitácora, historia y rebobinado, tareas que se repiten
 │   ├── 05-sonido.js          ← pitidos de arcade
@@ -78,12 +81,12 @@ globos-app/
 │   ├── 13-paneles.js         ← lo que dice cada panel (globo, formulario, archivo)
 │   ├── 14-acciones.js        ← qué hace cada botón, formulario, tecla y toque
 │   ├── 15-pruebas.js         ← el panel de pruebas oculto
-│   ├── 15b-cuenta.js         ← el panel CUENTA: iniciar y cerrar sesión, elegir globos
+│   ├── 15b-cuenta.js         ← el panel CUENTA: iniciar y cerrar sesión, elegir globos, avisos de sincronización
 │   ├── 16-rachas.js          ← la pantalla de rachas (los días en la mano)
 │   ├── 17-arranque.js        ← carga los datos y pone todo a andar (siempre el último)
 │   └── vendor/               ← la librería de Supabase (versión fija, no se edita)
 ├── supabase/                 ← el servidor: tablas y permisos (migrations/) y sus pruebas (pruebas/)
-├── docs/                     ← el plan del backend y la guía para encender la nube
+├── docs/                     ← el plan del backend y las guías para encender la nube
 └── Guia-Estetica-Gemini/     ← imagen de referencia para la estética
 ```
 
@@ -134,7 +137,7 @@ Para cambiar un dibujo basta con cambiar letras. Todas las filas de un mismo dib
 
 Abre `pruebas.html` con doble clic: arriba dice **TODO BIEN** o cuántas fallaron. No toca tus globos, porque usa un almacenamiento de mentira. Conviene correrlas después de cambiar `js/01` a `js/04`.
 
-Las del servidor están aparte y necesitan Node: `npm --prefix supabase/pruebas ci` una vez, y después `npm --prefix supabase/pruebas test`. Corren las migraciones en un Postgres de prueba, sin Docker y sin tocar tu proyecto. Hay que correrlas después de cambiar `supabase/migrations/` o `js/02c-sincronizacion.js`.
+Las del servidor están aparte y necesitan Node: `npm --prefix supabase/pruebas ci` una vez, y después `npm --prefix supabase/pruebas test`. Corren las migraciones y las pruebas de sincronización de la app en un Postgres de prueba, sin Docker y sin tocar tu proyecto. Hay que correrlas después de cambiar `supabase/migrations/` o `js/02c-sincronizacion.js`.
 
 Si cambias una regla del juego **a propósito**, van a fallar las de "Vidas completas": comparan con cinco partidas grabadas antes del cambio (`pruebas/02-referencia.js`).
 
@@ -164,6 +167,4 @@ El diseño vive en el wiki (`../LLM_Wiki`). Regla: todo cambio de diseño pasa p
 ## Lo que todavía no hace
 
 - No se conecta con Google Tasks. El código deja preparado el lugar (`AlmacenGoogleTasks` en `js/02-almacenamiento.js`), sin construir.
-- La nube está construida pero sin encender: falta crear el servidor ([docs/guia-fase-2.md](docs/guia-fase-2.md)).
-- Los cambios de otro dispositivo se ven al recargar, no solos, y los conflictos no se resuelven campo por campo (fase 3).
 - No se puede instalar como app ni abrir su dirección publicada sin red (fase 4).

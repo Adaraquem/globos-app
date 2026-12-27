@@ -84,7 +84,8 @@ const nube = {
     throw fallo;
   },
   bajar(ms) { return this._llamar('bajar_todo', {}, ms); },
-  subir(cambios, dispositivo, reemplazar, ms) {
-    return this._llamar('subir_cambios', { p_cambios: cambios, p_dispositivo: dispositivo, p_reemplazar: reemplazar }, ms);
+  // Sube lo pendiente y devuelve lo que cambió en la nube desde "desde", con la hora del servidor.
+  sincronizar(cambios, dispositivo, desde, reemplazar, ms) {
+    return this._llamar('sincronizar', { p_cambios: cambios, p_dispositivo: dispositivo, p_desde: desde, p_reemplazar: reemplazar }, ms);
   },
 };

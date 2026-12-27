@@ -17,7 +17,6 @@ const acciones = {
   editar(el) { abrirVentana({ tipo: 'formulario', id: el.dataset.id, volverA: vista }); },
   archivo() { abrirVentana({ tipo: 'archivo' }); },
   volver() { cambiarDePantalla(null); },
-  aceptar() { if (vista && vista.alAceptar) vista.alAceptar(); },
   sonido() {
     estado.dispositivo.sonido = !estado.dispositivo.sonido;
     guardarDispositivo(); pintarBarra(); sonido.moneda();
@@ -28,7 +27,7 @@ const acciones = {
     abrirVentana({
       tipo: 'confirmar', titulo: 'SOLTAR GLOBO', si: 'SOLTARLO', volverA: vista,
       texto: 'Soltar es una decisión, no un descuido. «' + escapar(g.nombre) + '» sale del cielo y queda en el archivo con todo su historial. Puedes volver a agarrarlo cuando quieras.',
-      alAceptar: () => ejecutarSoltar(g),
+      alAceptar: () => { if (buscarGlobo(g.id)) ejecutarSoltar(buscarGlobo(g.id)); },     // otra vez por su id: pudo llegar algo de otro dispositivo
     });
   },
   recuperar(el) {
@@ -153,9 +152,12 @@ const acciones = {
   },
   'globos-de-prueba'() { crearGlobosDePrueba(); cerrarVentana(true); sonido.inflar(); },
   exportar() { exportarCopia(); },
-  importar() { if (!protegidoPorLaNube()) $('archivo-importar').click(); },
+  importar() { $('archivo-importar').click(); },
   'borrar-todo'() {
-    if (protegidoPorLaNube()) return;
+    if (AlmacenSincronizado.vinculado()) {
+      confirmarEnTodos('BORRAR TODO', 'Esto borra todos los globos, tareas e historial de tu cuenta, en la nube y en todos tus dispositivos.', { globos: [], ajustes: estado.ajustes });
+      return;
+    }
     abrirVentana({
       tipo: 'confirmar', titulo: 'BORRAR TODO', si: 'BORRAR TODO', volverA: { tipo: 'pruebas' },
       texto: 'Esto borra de este navegador todos los globos, tareas e historial, y deja la app vacía. No se puede deshacer. Si quieres conservarlos, exporta una copia antes.',
@@ -191,15 +193,19 @@ const formularios = {
   tarea(form) {
     const accion = estado.acciones.find((a) => a.id === form.dataset.id);
     const titulo = form.elements.titulo.value.trim();
-    if (!accion || !titulo) return;
-    accion.titulo = titulo;
-    accion.nota = form.elements.nota.value.trim();
-    accion.vence = form.elements.vence.value || null;
-    accion.repite = leerRepeticion(form);
-    if (accion.repite) accion.serie = accion.serie || accion.id;
-    else delete accion.serie;
-    almacen.guardarAccion(accion);
+    if (accion && !titulo) return;
     if (vista) vista.tareaAbierta = null;
+    if (!accion) { avisar('Esa tarea ya no está: se quitó en otro dispositivo.'); refrescar(); return; }
+    const campos = form.elements;
+    if (seCambio(campos.titulo)) accion.titulo = titulo;
+    if (seCambio(campos.nota)) accion.nota = campos.nota.value.trim();
+    if (seCambio(campos.vence)) accion.vence = campos.vence.value || null;
+    if (seCambio(campos.repite) || seCambio(campos.cada) || seCambio(campos.unidad)) {
+      accion.repite = leerRepeticion(form);
+      if (accion.repite) accion.serie = accion.serie || accion.id;
+      else delete accion.serie;
+    }
+    almacen.guardarAccion(accion);
     sonido.toque();
     refrescar();
   },
@@ -224,6 +230,12 @@ const formularios = {
     };
     if (form.elements.compensacion) datos.compensacion = entero(form.elements.compensacion.value, 0, 100, 50);
     if (g) {
+      const campos = form.elements, tocado = {
+        nombre: seCambio(campos.nombre), color: v.borrador.color !== v.antes.color, peso: v.borrador.peso !== v.antes.peso, material: v.borrador.material !== v.antes.material,
+        periodicidadN: seCambio(campos.n), periodicidadX: seCambio(campos.x), notaProposito: seCambio(campos.nota),
+        padreId: !!campos.padre && seCambio(campos.padre), compensacion: !!campos.compensacion && seCambio(campos.compensacion),
+      };
+      for (const campo in datos) if (!tocado[campo]) delete datos[campo];
       editarGlobo(g, datos);
       sonido.moneda();
       vista = v.volverA || null;
@@ -244,6 +256,10 @@ const formularios = {
     }
   },
   adelantar(form) { adelantarReloj(Number(form.elements.dias.value)); },
+  confirmar(form) {
+    if (vista.escribir && form.elements.palabra.value.trim().toUpperCase() !== vista.escribir) avisar('Escribe ' + vista.escribir + ' para confirmar.');
+    else vista.alAceptar();
+  },
 };
 
 /* --- Escuchar al usuario --- */

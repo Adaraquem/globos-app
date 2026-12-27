@@ -43,6 +43,14 @@
 #boton-rachas svg, #boton-cuenta svg { display: block; width: 40px; height: 40px; }
 #boton-rachas:hover, #boton-rachas:focus-visible, #boton-cuenta:hover, #boton-cuenta:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--amarillo); }
 #boton-rachas:active, #boton-cuenta:active { transform: translateY(2px); }
+/* "!" sobre la nube: algo no se ha podido sincronizar. Rojo si hace falta que hagas algo. */
+#boton-cuenta { position: relative; }
+#boton-cuenta.pendiente::after {
+  content: '!'; position: absolute; right: -4px; top: -4px; width: 14px; height: 14px;
+  font-family: var(--f-arcade); font-size: 8px; line-height: 15px; text-align: center; text-indent: 1px;
+  background: var(--amarillo); color: var(--espacio);
+}
+#boton-cuenta.falla::after { background: var(--rojo); color: var(--tinta); }
 /* en el celular, los dos botones juntos no caben al lado de la fecha: se encogen un poco */
 @media (max-width: 420px) {
   #boton-cuenta:not(.oculto), #boton-cuenta:not(.oculto) ~ #boton-rachas, #boton-cuenta:not(.oculto) svg, #boton-cuenta:not(.oculto) ~ #boton-rachas svg { width: 34px; height: 34px; }

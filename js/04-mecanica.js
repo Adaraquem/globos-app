@@ -316,7 +316,9 @@ function acomodarRescates(globo, sim, nuevos) {
   }
   for (const m of sueltos) {
     const distancia = (r) => Math.abs(diasEntre(r.iniciadoEn, m.iniciadoEn));
-    const cercano = conMotivo.filter((r) => !r.motivo).sort((a, b) => distancia(a) - distancia(b))[0];
+    // Uno que empezó después de responder no puede ser aquel por el que se preguntó.
+    const respondido = m.respondidoEn ? fechaISO(new Date(m.respondidoEn)) : null;
+    const cercano = conMotivo.filter((r) => !r.motivo && (!respondido || r.iniciadoEn <= respondido)).sort((a, b) => distancia(a) - distancia(b))[0];
     if (cercano) cercano.motivo = m.motivo;
     else nuevos.push({ id: m.id, globoId: globo.id, fecha: m.iniciadoEn, iniciadoEn: m.iniciadoEn, alturaInicial: null, diasRequeridos: null, motivo: m.motivo, terminado: false, sinRescate: true });
   }

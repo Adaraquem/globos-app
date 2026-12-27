@@ -10,7 +10,22 @@ function alCambiarElDia() {
   recalcularTodo();
   estado.dispositivo.ultimoDiaVisto = hoy();
   guardarDispositivo();
-  refrescar();
+  refrescar(escribiendo());
+}
+// Al volver a la app se sincroniza primero: si completaste algo en otro dispositivo, los
+// globos no alcanzan a subir por un día que sí atendiste.
+async function alVolver() {
+  await conLimite(AlmacenSincronizado.sincronizar(), 3000).catch(() => {});
+  alCambiarElDia();
+}
+// Otra pestaña de esta app guardó algo. Esta se pone igual, para no pisarlo con lo viejo.
+let esperaPestana = null;
+function alCambiarOtraPestana(e) {
+  if (e.key && (!e.key.startsWith(AlmacenLocal.prefijo) || e.key === AlmacenLocal.prefijo + 'nube')) return;
+  clearTimeout(esperaPestana);
+  esperaPestana = setTimeout(async () => {          // guarda varias cosas seguidas: se lee al final
+    if (await almacen.recibir(() => ponerEnMemoria(AlmacenLocal.leerTodo()))) mostrarLoQueLlego();
+  }, 300);
 }
 async function arrancar() {
   await cargarEstado();
@@ -42,8 +57,10 @@ async function arrancar() {
   revisarCuenta();                        // ¿acaba de iniciar sesión? (15b-cuenta.js)
   setInterval(alCambiarElDia, 30000);     // si la app queda abierta y pasa la medianoche
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) alCambiarElDia();
-    AlmacenSincronizado.subir();          // al irse o al volver, sin esperar los 2 segundos
+    if (!document.hidden) alVolver();
+    else if (AlmacenSincronizado.pendientes()) AlmacenSincronizado.sincronizar();      // al irse, sin esperar los 2 segundos
   });
+  window.addEventListener('online', () => AlmacenSincronizado.sincronizar());
+  window.addEventListener('storage', alCambiarOtraPestana);
 }
 arrancar();

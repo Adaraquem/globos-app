@@ -184,6 +184,7 @@ function plantillaFormulario(v) {
   if (!v.borrador) {
     v.borrador = g ? { color: g.color, peso: g.peso, material: g.material }
       : { color: PALETA_GLOBOS[estado.globos.length % PALETA_GLOBOS.length], peso: 3, material: 'caucho' };
+    v.antes = Object.assign({}, v.borrador);
   }
   const b = v.borrador;
   const tieneHijos = g ? estado.globos.some((x) => x.padreId === g.id) : false;   // un globo con hijos no puede ser hijo: dos niveles
@@ -206,7 +207,7 @@ function plantillaFormulario(v) {
     '<button type="button" class="material' + elegido(b.material === 'caucho') + '" data-accion="elegir" data-campo="material" data-valor="caucho"><b>Caucho</b><span>rebota, perdona</span></button>' +
     '<button type="button" class="material' + elegido(b.material === 'vidrio') + '" data-accion="elegir" data-campo="material" data-valor="vidrio"><b>Vidrio</b><span>no rebota, sube más rápido</span></button></div>';
   if (candidatos.length) {
-    html += '<label class="campo"><span>Globo padre</span><select name="padre"><option value="">Ninguno</option>' + candidatos.map((p) =>
+    html += '<label class="campo"><span>Globo padre</span><select name="padre"><option value=""' + (padreActual ? '' : ' selected') + '>Ninguno</option>' + candidatos.map((p) =>
       '<option value="' + p.id + '"' + (p.id === padreActual ? ' selected' : '') + '>' + escapar(p.nombre) + '</option>').join('') + '</select></label>';
   }
   if (g && esPadre(g)) {
@@ -232,9 +233,11 @@ function plantillaArchivo() {
   return html + '<p class="dato tenue" style="margin-top:12px">Soltar no borra nada. Toca un globo para ver su historial o volver a agarrarlo.</p></div></div>';
 }
 function plantillaConfirmar(v) {
-  return cabeza(v.titulo) + '<div class="v-cuerpo"><div class="bloque"><p class="dato">' + v.texto + '</p>' +
-    '<div class="botones"><button class="boton principal" data-accion="aceptar">' + v.si + '</button>' +
-    '<button class="boton suave" data-accion="cerrar">CANCELAR</button></div></div></div>';
+  // Con "escribir", además hay que teclear esa palabra
+  return cabeza(v.titulo) + '<div class="v-cuerpo"><form class="bloque" data-form="confirmar" autocomplete="off"><p class="dato">' + v.texto + '</p>' +
+    (v.escribir ? '<label class="campo"><span>Para confirmar, escribe ' + v.escribir + '</span><input type="text" name="palabra" autocapitalize="characters" enterkeyhint="done"></label>' : '') +
+    '<div class="botones"><button class="boton principal">' + v.si + '</button>' +
+    '<button type="button" class="boton suave" data-accion="cerrar">CANCELAR</button></div></form></div>';
 }
 
 // El panel de pruebas se añade a esta lista en 15-pruebas.js

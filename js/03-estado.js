@@ -52,32 +52,45 @@ function fechaCorta(iso) { const p = iso.split('-').map(Number); return p[2] + '
    CARGAR Y COPIAR
    --------------------------------------------------------------------------- */
 async function cargarEstado() {
-  const bajado = await almacen.preparar();     // true si llegaron datos de la nube
-  Object.assign(estado.ajustes, await almacen.leerAjustes());
-  estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, estado.ajustes.parametros);
-  Object.assign(estado.dispositivo, await almacen.leerDispositivo());
-  const calculos = await almacen.leerCalculos();
-  const globos = (await almacen.leerGlobos()).map((hechos) => Object.assign({}, hechos, calculos.find((c) => c.id === hechos.id)));
-  estado.acciones = await almacen.leerAcciones();
-  estado.motivos = await almacen.leerMotivos();
-  estado.rescates = await almacen.leerRescates();
-
-  const sinDiario = globos.filter((g) => !g.diario && !g.base).map((g) => g.id);       // de antes de la bitácora
-  const sinCalculo = globos.filter((g) => g.base && g.ultimoRecalculo === undefined);   // llegaron solo los hechos
-  for (const g of sinCalculo) {
-    const ultima = g.versiones[g.versiones.length - 1];
-    g.participaba = ultima.participa; g.graciaDesde = ultima.graciaDesde;
-  }
-  estado.globos = globos.map(normalizarGlobo);
+  AlmacenSincronizado.alRecibir = null;        // hasta que haya algo en memoria, lo que llegue solo va al disco
+  const llego = await almacen.preparar();      // true si llegaron datos de la nube
+  const { sinDiario, sinCalculo } = ponerEnMemoria(AlmacenLocal.leerTodo());
 
   // Una sola vez: los días que vivieron antes de la bitácora se reconstruyen con sus tareas.
   for (const id of sinDiario) reconstruirDiario(buscarGlobo(id));
   // Una sola vez: los globos de antes de la fase 1 empiezan su historia donde van.
   if (!estado.ajustes.historialParametros.length) anotarParametros(DIA_CERO);
   for (const g of estado.globos) if (!g.base) empezarHistoria(g);
-  if (bajado || sinCalculo.length) rebobinarTodo();   // manda lo que sale de los hechos, no la altura que llegó
+  if (llego || sinCalculo) rebobinarTodo();    // manda lo que sale de los hechos, no la altura que llegó
   for (const g of estado.globos) almacen.guardarGlobo(g);
   guardarAjustes();
+  AlmacenSincronizado.alRecibir = recibirCambios;
+}
+// Cambia lo que hay en memoria por lo que está guardado. No guarda nada.
+function ponerEnMemoria(datos) {
+  Object.assign(estado.ajustes, datos.ajustes);
+  estado.ajustes.parametros = Object.assign({}, PARAMETROS_POR_DEFECTO, estado.ajustes.parametros);
+  Object.assign(estado.dispositivo, datos.dispositivo);
+  estado.acciones = datos.acciones;
+  estado.motivos = datos.motivos;
+  estado.rescates = datos.rescates;
+  const globos = datos.globos.map((hechos) => Object.assign({}, hechos, datos.calculos.find((c) => c.id === hechos.id)));
+  const sinDiario = globos.filter((g) => !g.diario && !g.base).map((g) => g.id);         // de antes de la bitácora
+  const sinCalculo = globos.some((g) => g.base && g.ultimoRecalculo === undefined);      // llegaron solo los hechos
+  for (const g of globos) {
+    if (!g.versiones || !g.versiones.length) continue;
+    const ultima = g.versiones[g.versiones.length - 1];      // manda la historia: pudo cambiar en otro dispositivo
+    g.participaba = ultima.participa; g.graciaDesde = ultima.graciaDesde;
+  }
+  estado.globos = globos.map(normalizarGlobo);
+  return { sinDiario: sinDiario, sinCalculo: sinCalculo };
+}
+// Con la app abierta llegó algo de otro dispositivo, y ya está en el disco.
+let alLlegarCambios = null;                    // lo que hay que repintar (lo pone 15b-cuenta.js)
+function recibirCambios() {
+  ponerEnMemoria(AlmacenLocal.leerTodo());
+  rebobinarTodo();
+  if (alLlegarCambios) alLlegarCambios();
 }
 
 const VERSION_COPIA = 2;
