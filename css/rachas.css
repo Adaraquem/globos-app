@@ -42,7 +42,11 @@
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--linea);
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px color-mix(in srgb, var(--c) 42%, var(--panel));
 }
-.r-tarjeta.hijo { margin-left: 20px; }
+/* un racimo se toca entero: abre el panel con los calendarios de sus hijos */
+.r-tarjeta.racimo { cursor: pointer; }
+.r-tarjeta.racimo:hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--c); }
+.r-tarjeta.racimo .r-casillas i { cursor: inherit; }
+.r-ver-hijos { margin: 10px 0 2px 18px; }
 .r-tcabeza { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .r-tcabeza .icono-globo { image-rendering: crisp-edges; image-rendering: pixelated; }
 .r-nombre {
@@ -52,7 +56,6 @@
 }
 .r-nombre:hover { color: var(--c); }
 .r-nombre:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 2px; }
-.r-nombre .migas { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 400; color: var(--tenue); }
 .r-etiqueta { font-size: 9px; font-weight: 400; color: var(--tenue); }
 .r-racha { flex: none; text-align: right; }
 .r-racha .rotulo { color: var(--c); }
@@ -102,6 +105,12 @@
 .r-cifras { margin: 8px 0 0 18px; font-family: var(--f-datos); font-size: 17px; line-height: 1.1; color: var(--tenue); }
 .r-detalle { margin: 4px 0 0 18px; font-family: var(--f-datos); font-size: 19px; line-height: 1.1; color: var(--amarillo); }
 
+/* ---- El panel de los hijos: calendarios breves, con las cifras al lado ---- */
+.r-hijo { padding: 12px 0 14px; border-top: 3px solid var(--panel-2); }
+.r-breve { display: flex; align-items: center; gap: 14px; }
+.r-breve .r-rejilla, .r-breve .r-desliza { flex: none; }
+.r-breve .r-cifras { margin: 0; line-height: 1.25; }
+
 /* ---- Leyenda ---- */
 .r-leyenda { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; font-size: 10px; color: var(--tenue); text-transform: uppercase; }
 .r-muestra { display: flex; align-items: center; gap: 8px; }
@@ -109,6 +118,5 @@
 
 @media (max-width: 420px) {
   .r-tarjeta { padding-left: 10px; padding-right: 10px; }
-  .r-tarjeta.hijo { margin-left: 12px; }
   .r-cifra .valor { font-size: 13px; }
 }

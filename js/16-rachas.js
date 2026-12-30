@@ -12,11 +12,14 @@
      - un puntito                  → no estaba (no existía o estaba soltado)
    El píxel claro en la esquina marca los días en que completaste una tarea.
    La racha es cuántos días seguidos, hasta hoy, lleva en la mano.
+   La lista solo muestra los globos de primer nivel. Al tocar el calendario de
+   un racimo se abre un panel con los de sus hijos, en breve.
    Los datos salen de globo.diario (ver "Bitácora" en 04-mecanica.js).
    --------------------------------------------------------------------------- */
 const RACHAS_CASILLA = [12, 16];   // lado de cada casilla en píxeles: mínimo (celular) y máximo (pantalla ancha)
 const RACHAS_HUECO = 2;            // separación entre casillas
 const RACHAS_ANCHO_MAXIMO = 760;
+const RACHAS_SEMANAS_HIJOS = 13;   // cuántas semanas se ven en el panel de los hijos (unos tres meses)
 const rachas = { abierta: false, seleccion: null, sincronizando: false };
 
 /* --- Cálculos --- */
@@ -93,6 +96,12 @@ function cifrasDeRacha(alturas) {
   }
   return { actual: actual, mejor: mejor, enMano: enMano, conGlobo: conGlobo };
 }
+// Las cifras de un globo en toda su historia
+function cifrasDe(g, dia) {
+  const alturas = [];
+  for (let d = primerDia(g); diasEntre(d, dia) >= 0; d = sumarDias(d, 1)) alturas.push(alturaDelDia(g, d));
+  return cifrasDeRacha(alturas);
+}
 function textoDelDia(g, dia, conteo) {
   const partes = [DIAS_SEMANA[diaDeSemana(dia)] + ' ' + fechaCorta(dia)];
   const h = alturaDelDia(g, dia);
@@ -116,63 +125,9 @@ function tituloRachas() {
   const colores = ['#FF4D4D', '#FFD23B', '#4DE08A', '#3BD4FF', '#B57BFF', '#FF7AC8'];
   return '<h1 class="r-titulo" aria-label="Rachas">' + 'RACHAS'.split('').map((letra, i) => '<span style="color:' + colores[i] + '">' + letra + '</span>').join('') + '</h1>';
 }
-function tarjetaRacha(it, rejilla, conteo, dia) {
-  const g = it.globo, numHoy = numeroDeDia(dia);
-  const alturas = [];          // solo hasta hoy, para las cifras
-  let casillas = '';
-  for (let k = 0; k < rejilla.semanas * 7; k++) {
-    const d = sumarDias(rejilla.desde, k);
-    if (numeroDeDia(d) > numHoy) { casillas += '<i class="f"></i>'; continue; }
-    const h = alturaDelDia(g, d);
-    alturas.push(h);
-    const nivel = nivelDeAltura(h);
-    let clases = 'n' + nivel;
-    if (nivel < 5 && tareasDelDia(g, d, conteo)) clases += ' t';
-    if (d === dia) clases += ' hoy';
-    if (rachas.seleccion && rachas.seleccion.id === g.id && rachas.seleccion.dia === d) clases += ' sel';
-    casillas += '<i class="' + clases + '"' + (nivel < 5 ? ' style="--k:' + colorDeRacha(g.color, h) + '"' : '') + '></i>';
-  }
-  const cifras = cifrasDeRacha(alturas);
-  it.cifras = cifras;
-  const seleccionado = rachas.seleccion && rachas.seleccion.id === g.id ? textoDelDia(g, rachas.seleccion.dia, conteo) : '';
-  const nombre = (it.padre ? '<span class="migas">' + escapar(it.padre.nombre) + ' /</span>' : '') + escapar(g.nombre) +
-    (esPadre(g) ? ' <span class="r-etiqueta">RACIMO</span>' : '');
-  return '<article class="r-tarjeta' + (it.padre ? ' hijo' : '') + '" style="--c:' + colorLegible(g.color) + '" data-id="' + g.id + '" ' +
-    'aria-label="' + escapar(g.nombre) + ': racha de ' + plural(cifras.actual, 'día', 'días') + ', en la mano ' + cifras.enMano + ' de ' + plural(cifras.conGlobo, 'día', 'días') + '">' +
-    '<header class="r-tcabeza"><canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>' +
-    '<button class="r-nombre" data-accion="rachas-abrir-globo" data-id="' + g.id + '" title="Abrir el globo">' + nombre + '</button>' +
-    '<div class="r-racha' + (cifras.actual ? '' : ' cero') + '"><span class="rotulo">RACHA</span><span class="valor">' + cifras.actual +
-    '<small>' + (cifras.actual === 1 ? 'DÍA' : 'DÍAS') + '</small></span></div></header>' +
-    '<div class="r-rejilla" data-desde="' + rejilla.desde + '" aria-hidden="true">' +
-    '<div class="r-dias"><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span><span>D</span></div>' +
-    '<div class="r-desliza"><div class="r-meses">' + rejilla.meses + '</div><div class="r-casillas">' + casillas + '</div></div></div>' +
-    '<p class="r-cifras">EN LA MANO ' + cifras.enMano + ' DE ' + plural(cifras.conGlobo, 'DÍA', 'DÍAS') + (cifras.mejor ? ' · MEJOR RACHA ' + cifras.mejor : '') + '</p>' +
-    '<p class="r-detalle' + (seleccionado ? '' : ' oculto') + '">' + seleccionado + '</p></article>';
-}
-function leyendaRachas() {
-  const muestra = (clases, texto) => '<span class="r-muestra"><i class="' + clases + '" style="--k:' + colorDeRacha('#FFD23B', clases === 'n2' ? 0.3 : (clases === 'n4' ? 0.9 : 0)) + '"></i>' + texto + '</span>';
-  return '<div class="r-leyenda">' + muestra('n0', 'En la mano') + muestra('n2', 'Se aleja') + muestra('n4', 'Muy alto') +
-    muestra('n5', 'No estaba') + muestra('n0 t', 'Tarea hecha') + muestra('n0 hoy', 'Hoy') + '</div>' +
-    '<p class="r-explica">Cada columna es una semana y cada casilla un día. Entre más lejos estuvo el globo, más pequeña y apagada se ve, como en el cielo. Toca un día para ver qué pasó.</p>';
-}
-function pintarRachas() {
-  const caja = $('rachas');
-  const dia = hoy(), lista = globosParaRachas(), conteo = conteoDeTareas();
-
-  // Tantas semanas como quepan a lo ancho (en la tarjeta más angosta, la de un hijo),
-  // o toda la historia si es más larga. Los números son los márgenes de css/rachas.css.
-  const estrecho = window.innerWidth <= 420;
-  const sangria = lista.some((it) => it.padre) ? (estrecho ? 12 : 20) : 0;
-  const ancho = Math.min((caja.clientWidth || window.innerWidth) - 24, RACHAS_ANCHO_MAXIMO) - (estrecho ? 20 : 24) - sangria - 18 - 3;
-  // La casilla crece con la pantalla (siempre de lado par, para que el puntito quede centrado)
-  const casilla = limitar(Math.floor((ancho / 30 - RACHAS_HUECO) / 2) * 2, RACHAS_CASILLA[0], RACHAS_CASILLA[1]);
-  const caben = Math.max(8, Math.floor((ancho + RACHAS_HUECO) / (casilla + RACHAS_HUECO)));
-  const lunesHoy = sumarDias(dia, -diaDeSemana(dia));
-  let primero = dia;
-  for (const it of lista) { const p = primerDia(it.globo); if (p < primero) primero = p; }
-  const historia = Math.floor(diasEntre(sumarDias(primero, -diaDeSemana(primero)), lunesHoy) / 7) + 1;
-  const semanas = Math.max(caben, historia);
-  const rejilla = { semanas: semanas, desde: sumarDias(lunesHoy, -7 * (semanas - 1)), meses: '' };
+// Las semanas que se dibujan, contando hacia atrás desde la de hoy, con sus meses
+function crearRejilla(semanas, dia) {
+  const rejilla = { semanas: semanas, desde: sumarDias(dia, -diaDeSemana(dia) - 7 * (semanas - 1)), meses: '' };
   for (let c = 0; c < semanas - 2; c++) {   // el nombre del mes va en la semana donde empieza
     for (let r = 0; r < 7; r++) {
       const d = sumarDias(rejilla.desde, c * 7 + r);
@@ -181,12 +136,79 @@ function pintarRachas() {
       rejilla.meses += '<span style="grid-column:' + (c + 1) + '">' + MESES[mes - 1] + (mes === 1 ? ' ' + d.slice(2, 4) : '') + '</span>';
     }
   }
+  return rejilla;
+}
+function htmlRejilla(g, rejilla, conteo, dia, elegido) {
+  const numHoy = numeroDeDia(dia);
+  let casillas = '';
+  for (let k = 0; k < rejilla.semanas * 7; k++) {
+    const d = sumarDias(rejilla.desde, k);
+    if (numeroDeDia(d) > numHoy) { casillas += '<i class="f"></i>'; continue; }
+    const h = alturaDelDia(g, d);
+    const nivel = nivelDeAltura(h);
+    let clases = 'n' + nivel;
+    if (nivel < 5 && tareasDelDia(g, d, conteo)) clases += ' t';
+    if (d === dia) clases += ' hoy';
+    if (d === elegido) clases += ' sel';
+    casillas += '<i class="' + clases + '"' + (nivel < 5 ? ' style="--k:' + colorDeRacha(g.color, h) + '"' : '') + '></i>';
+  }
+  return '<div class="r-rejilla" data-desde="' + rejilla.desde + '" aria-hidden="true">' +
+    '<div class="r-dias"><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span><span>D</span></div>' +
+    '<div class="r-desliza"><div class="r-meses">' + rejilla.meses + '</div><div class="r-casillas">' + casillas + '</div></div></div>';
+}
+function iconoDeGlobo(g) { return '<canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>'; }
+// Lo que va arriba de cada calendario: el globo, su nombre y su racha
+function cabezaDeRacha(g, cifras) {
+  return '<header class="r-tcabeza">' + iconoDeGlobo(g) +
+    '<button class="r-nombre" data-accion="rachas-abrir-globo" data-id="' + g.id + '" title="Abrir el globo">' + escapar(g.nombre) +
+    (esPadre(g) ? ' <span class="r-etiqueta">RACIMO</span>' : '') + '</button>' +
+    '<div class="r-racha' + (cifras.actual ? '' : ' cero') + '"><span class="rotulo">RACHA</span><span class="valor">' + cifras.actual +
+    '<small>' + (cifras.actual === 1 ? 'DÍA' : 'DÍAS') + '</small></span></div></header>';
+}
+function etiquetaDeRacha(g, cifras) {
+  return 'aria-label="' + escapar(g.nombre) + ': racha de ' + plural(cifras.actual, 'día', 'días') + ', en la mano ' + cifras.enMano + ' de ' + plural(cifras.conGlobo, 'día', 'días') + '"';
+}
+function tarjetaRacha(it, rejilla, conteo, dia) {
+  const g = it.globo, cifras = it.cifras, hijos = hijosActivos(g).length;
+  const elegido = !hijos && rachas.seleccion && rachas.seleccion.id === g.id ? rachas.seleccion.dia : null;
+  return '<article class="r-tarjeta' + (hijos ? ' racimo' : '') + '"' + (hijos ? ' data-accion="rachas-hijos"' : '') + ' style="--c:' + colorLegible(g.color) + '" data-id="' + g.id + '" ' + etiquetaDeRacha(g, cifras) + '>' +
+    cabezaDeRacha(g, cifras) + htmlRejilla(g, rejilla, conteo, dia, elegido) +
+    '<p class="r-cifras">EN LA MANO ' + cifras.enMano + ' DE ' + plural(cifras.conGlobo, 'DÍA', 'DÍAS') + (cifras.mejor ? ' · MEJOR RACHA ' + cifras.mejor : '') + '</p>' +
+    (hijos ? '<button class="boton mini r-ver-hijos" data-accion="rachas-hijos" data-id="' + g.id + '">VER ' + (hijos === 1 ? 'SU HIJO' : 'SUS ' + hijos + ' HIJOS') + ' &gt;</button>'
+      : '<p class="r-detalle' + (elegido ? '' : ' oculto') + '">' + (elegido ? textoDelDia(g, elegido, conteo) : '') + '</p>') + '</article>';
+}
+function leyendaRachas(hayRacimos) {
+  const muestra = (clases, texto) => '<span class="r-muestra"><i class="' + clases + '" style="--k:' + colorDeRacha('#FFD23B', clases === 'n2' ? 0.3 : (clases === 'n4' ? 0.9 : 0)) + '"></i>' + texto + '</span>';
+  return '<div class="r-leyenda">' + muestra('n0', 'En la mano') + muestra('n2', 'Se aleja') + muestra('n4', 'Muy alto') +
+    muestra('n5', 'No estaba') + muestra('n0 t', 'Tarea hecha') + muestra('n0 hoy', 'Hoy') + '</div>' +
+    '<p class="r-explica">Cada columna es una semana y cada casilla un día. Entre más lejos estuvo el globo, más pequeña y apagada se ve, como en el cielo. Toca un día para ver qué pasó.' +
+    (hayRacimos ? ' Toca el calendario de un racimo para ver los de sus hijos.' : '') + '</p>';
+}
+function pintarRachas() {
+  const caja = $('rachas');
+  const dia = hoy(), lista = globosParaRachas(), conteo = conteoDeTareas();
 
-  let tarjetas = '';
-  for (const it of lista) tarjetas += tarjetaRacha(it, rejilla, conteo, dia);
+  // Tantas semanas como quepan a lo ancho, o toda la historia si es más larga.
+  // Los números son los márgenes de css/rachas.css.
+  const estrecho = window.innerWidth <= 420;
+  const ancho = Math.min((caja.clientWidth || window.innerWidth) - 24, RACHAS_ANCHO_MAXIMO) - (estrecho ? 20 : 24) - 18 - 3;
+  // La casilla crece con la pantalla (siempre de lado par, para que el puntito quede centrado)
+  const casilla = limitar(Math.floor((ancho / 30 - RACHAS_HUECO) / 2) * 2, RACHAS_CASILLA[0], RACHAS_CASILLA[1]);
+  const caben = Math.max(8, Math.floor((ancho + RACHAS_HUECO) / (casilla + RACHAS_HUECO)));
+  const lunesHoy = sumarDias(dia, -diaDeSemana(dia));
+  let primero = dia;
+  for (const it of lista) { const p = primerDia(it.globo); if (p < primero) primero = p; }
+  const historia = Math.floor(diasEntre(sumarDias(primero, -diaDeSemana(primero)), lunesHoy) / 7) + 1;
+  const semanas = Math.max(caben, historia);
+  const rejilla = crearRejilla(semanas, dia);
 
-  // Resumen de arriba
+  // Una tarjeta por globo de primer nivel; los hijos se ven al tocar su racimo
+  for (const it of lista) it.cifras = cifrasDe(it.globo, dia);
   const arriba = lista.filter((it) => !it.padre);
+  let tarjetas = '';
+  for (const it of arriba) tarjetas += tarjetaRacha(it, rejilla, conteo, dia);
+
+  // Resumen de arriba (los hijos también cuentan para las rachas)
   const enManoHoy = arriba.filter((it) => { const h = alturaDelDia(it.globo, dia); return h !== null && h < 0.005; }).length;
   let viva = null, record = null;
   for (const it of lista) {
@@ -204,7 +226,7 @@ function pintarRachas() {
   } else {
     html += '<div class="r-resumen">' + cifra('EN MANO HOY', 'c-cian', dosCifras(enManoHoy) + '/' + dosCifras(arriba.length), null) +
       cifra('RACHA VIVA', 'c-amarillo', viva ? viva.cifras.actual : 0, viva) +
-      cifra('MEJOR RACHA', 'c-rosa', record ? record.cifras.mejor : 0, record) + '</div>' + tarjetas + leyendaRachas();
+      cifra('MEJOR RACHA', 'c-rosa', record ? record.cifras.mejor : 0, record) + '</div>' + tarjetas + leyendaRachas(arriba.length < lista.length);
   }
   caja.innerHTML = html + '</div>';
 
@@ -215,6 +237,33 @@ function pintarRachas() {
   rachas.sincronizando = true;
   caja.querySelectorAll('.r-desliza').forEach((d) => { d.scrollLeft = d.scrollWidth; });
   requestAnimationFrame(() => { rachas.sincronizando = false; });
+}
+
+/* --- El panel con los calendarios de los hijos de un racimo ---
+   Se abre en la misma ventana que un globo. v.dia es el día elegido: se señala
+   en todos los hijos a la vez, para comparar qué pasó con cada uno. */
+function plantillaRachasHijos(v) {
+  const g = buscarGlobo(v.id), hijos = g ? hijosActivos(g) : [];
+  if (!hijos.length) return cabeza('RACHAS') + '<div class="v-cuerpo"><p class="dato tenue">Este globo ya no tiene hijos.</p></div>';
+  const dia = hoy(), conteo = conteoDeTareas(), rejilla = crearRejilla(RACHAS_SEMANAS_HIJOS, dia);
+  let html = cabeza('<span class="migas">RACHAS /</span>' + escapar(g.nombre), iconoDeGlobo(g)) +
+    '<div class="v-cuerpo" style="' + estiloDeCasilla(RACHAS_CASILLA[0]) + '--semanas:' + rejilla.semanas + '">' +
+    '<p class="dato ' + (v.dia ? 'c-amarillo' : 'tenue') + '">' + (v.dia ? textoDelDia(g, v.dia, conteo) : 'Sus hijos en los últimos tres meses. Toca un día para compararlos.') + '</p>';
+  for (const hijo of hijos) {
+    const cifras = cifrasDe(hijo, dia);
+    html += '<article class="r-hijo" style="--c:' + colorLegible(hijo.color) + '" data-accion="rachas-dia" ' + etiquetaDeRacha(hijo, cifras) + '>' + cabezaDeRacha(hijo, cifras) +
+      '<div class="r-breve">' + htmlRejilla(hijo, rejilla, conteo, dia, v.dia) +
+      '<p class="r-cifras">EN LA MANO<br>' + cifras.enMano + ' DE ' + plural(cifras.conGlobo, 'DÍA', 'DÍAS') + (cifras.mejor ? '<br>MEJOR RACHA ' + cifras.mejor : '') + '</p></div>' +
+      (v.dia ? '<p class="r-detalle">' + textoDelDia(hijo, v.dia, conteo) + '</p>' : '') + '</article>';
+  }
+  return html + '</div>';
+}
+PLANTILLAS['rachas-hijos'] = plantillaRachasHijos;
+// El día de la casilla que se tocó; null si se tocó otra cosa o un día que no ha llegado
+function diaTocado(e) {
+  const celda = e.target.closest('.r-casillas > i');
+  if (!celda || celda.classList.contains('f')) return null;
+  return sumarDias(celda.closest('.r-rejilla').dataset.desde, Array.prototype.indexOf.call(celda.parentElement.children, celda));
 }
 
 /* --- Abrir y cerrar (con telón, como un racimo) --- */
@@ -234,6 +283,7 @@ function abrirRachas() {
 }
 function cerrarRachas(despues) {
   if (!rachas.abierta) return;
+  cerrarVentana(true);
   conTelon(() => {
     rachas.abierta = false;
     document.body.classList.remove('en-rachas');
@@ -250,17 +300,26 @@ Object.assign(acciones, {
     const id = el.dataset.id;
     cerrarRachas(() => { if (buscarGlobo(id)) abrirVentana({ tipo: 'globo', id: id }); });
   },
+  // Tocar el calendario de un racimo; si se tocó un día, el panel abre con ese día elegido
+  'rachas-hijos'(el, e) { abrirVentana({ tipo: 'rachas-hijos', id: el.dataset.id, dia: diaTocado(e) }); },
+  'rachas-dia'(el, e) {
+    const dia = diaTocado(e);
+    if (!dia || !vista) return;
+    vista.dia = vista.dia === dia ? null : dia;      // tocar otra vez lo quita
+    pintarVentana();
+    sonido.toque();
+  },
 });
 
 // Tocar un día: se cuenta qué pasó, debajo de esa rejilla
 $('rachas').addEventListener('click', (e) => {
-  const celda = e.target.closest('.r-casillas > i');
-  if (!celda || celda.classList.contains('f')) return;
-  const tarjeta = celda.closest('.r-tarjeta'), rejilla = celda.closest('.r-rejilla');
+  if (e.target.closest('[data-accion]')) return;      // los botones y los racimos tienen su propia acción
+  if (vista) { cerrarVentana(); return; }             // tocar por fuera del panel lo cierra, como en el cielo
+  const dia = diaTocado(e);
+  if (!dia) return;
+  const celda = e.target.closest('.r-casillas > i'), tarjeta = celda.closest('.r-tarjeta');
   const g = buscarGlobo(tarjeta.dataset.id);
   if (!g) return;
-  const indice = Array.prototype.indexOf.call(celda.parentElement.children, celda);
-  const dia = sumarDias(rejilla.dataset.desde, indice);
   const yaEstaba = rachas.seleccion && rachas.seleccion.id === g.id && rachas.seleccion.dia === dia;
   $('rachas').querySelectorAll('.r-casillas > i.sel').forEach((x) => x.classList.remove('sel'));
   $('rachas').querySelectorAll('.r-detalle').forEach((x) => x.classList.add('oculto'));
@@ -280,11 +339,12 @@ $('rachas').addEventListener('scroll', (e) => {
   requestAnimationFrame(() => { rachas.sincronizando = false; });
 }, true);
 
-// Teclado: R abre y cierra, Esc cierra. Con la pantalla abierta, el cielo no recibe teclas.
+// Teclado: R abre y cierra, Esc cierra (primero el panel de los hijos). Con la pantalla abierta, el cielo no recibe teclas.
 window.addEventListener('keydown', (e) => {
   const escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey;
   if (rachas.abierta) {
-    if (e.key === 'Escape' || ((e.key === 'r' || e.key === 'R') && !escribiendo)) { cerrarRachas(); e.preventDefault(); }
+    if (e.key === 'Escape' && vista) { cerrarVentana(); e.preventDefault(); }
+    else if (e.key === 'Escape' || ((e.key === 'r' || e.key === 'R') && !escribiendo)) { cerrarRachas(); e.preventDefault(); }
     if (e.key !== 'Tab') e.stopPropagation();
     return;
   }
