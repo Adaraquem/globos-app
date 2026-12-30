@@ -5,3 +5,6 @@ globos-copia*.json
 .env.*
 supabase/.temp/
 supabase/.branches/
+# Archivos de trabajo locales
+docs/plan-backend.md
+.claude/
