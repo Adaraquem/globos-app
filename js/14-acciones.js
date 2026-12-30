@@ -30,6 +30,19 @@ const acciones = {
       alAceptar: () => { if (buscarGlobo(g.id)) ejecutarSoltar(buscarGlobo(g.id)); },     // otra vez por su id: pudo llegar algo de otro dispositivo
     });
   },
+  'eliminar-globo'(el) {
+    const g = buscarGlobo(el.dataset.id);
+    if (!g) return;
+    const tareas = accionesDe(g).length, hijos = estado.globos.filter((x) => x.padreId === g.id).length, despues = vista.volverA || null;
+    abrirVentana({
+      tipo: 'confirmar', id: g.id, titulo: 'ELIMINAR GLOBO', si: 'ELIMINARLO', volverA: vista,
+      texto: '«' + escapar(g.nombre) + '» se borra con ' + (tareas ? plural(tareas, 'tarea', 'tareas') + ' y ' : '') + 'todo su historial' +
+        (AlmacenSincronizado.vinculado() ? ', aquí y en tus otros dispositivos' : '') + '. No se puede deshacer.' +
+        (hijos ? '<br><br>' + (hijos === 1 ? 'El globo que tiene adentro no se borra: sale' : 'Los ' + hijos + ' globos que tiene adentro no se borran: salen') + ' del racimo.' : '') +
+        (g.estadoGlobo === 'activo' ? '<br><br>Si solo quieres sacarlo del cielo, mejor suéltalo: así conservas su historial.' : ''),
+      alAceptar: () => { if (buscarGlobo(g.id)) ejecutarEliminar(buscarGlobo(g.id), despues); },
+    });
+  },
   recuperar(el) {
     const g = buscarGlobo(el.dataset.id);
     if (!g) return;
@@ -82,13 +95,30 @@ const acciones = {
     refrescar();
   },
   'abrir-tarea'(el) { if (vista) { vista.tareaAbierta = el.dataset.id || null; pintarVentana(); } },
-  'quitar-tarea'(el) {
-    const accion = estado.acciones.find((a) => a.id === el.dataset.id);
-    if (accion) quitarAccion(accion);
-    if (vista) vista.tareaAbierta = null;
-    sonido.toque();
-    refrescar();
+  'eliminar-tarea'(el) {
+    const buscar = () => estado.acciones.find((a) => a.id === el.dataset.id), accion = buscar();
+    if (!accion || !vista) return;
+    const panel = vista, hecha = accion.estado === 'completada';
+    abrirVentana({
+      tipo: 'confirmar', id: panel.id, titulo: 'ELIMINAR TAREA', si: 'ELIMINARLA', volverA: panel,
+      texto: '«' + escapar(accion.titulo) + '»' + (hecha ? ', del ' + fechaCorta(diaDeAccion(accion)) + ',' : '') + ' se borra. No se puede deshacer.' +
+        (hecha ? '<br><br>La altura y las rachas del globo se recalculan como si nunca la hubieras hecho.' : '') +
+        (accion.repite && !hecha ? '<br><br>Tampoco se volverá a repetir.' : '') +
+        (accion.repite && hecha && serieViva(accion) ? '<br><br>La próxima vez que toca sigue en la lista.' : ''),
+      alAceptar: () => {
+        const sigue = buscar(), globo = sigue && buscarGlobo(sigue.globoId), antes = globo ? globo.altura : 0;
+        if (sigue) quitarAccion(sigue);
+        if (motivoPendiente && !(globo && globo.rescate)) cerrarPregunta();
+        panel.tareaAbierta = null;
+        vista = panel;
+        sonido.toque();
+        refrescar(true);
+        pintarVentana(true);
+        avisar('Tarea eliminada.' + (globo && Math.abs(globo.altura - antes) > 0.0005 ? ' Sin ella, «' + globo.nombre + '» cambió de altura.' : ''));
+      },
+    });
   },
+  'ver-mas-hechas'() { if (vista) { vista.cuantasHechas = (vista.cuantasHechas || 6) + 20; pintarVentana(); } },
   repetir(el) {
     const accion = estado.acciones.find((a) => a.id === el.dataset.id);
     const globo = accion && buscarGlobo(accion.globoId);
@@ -223,10 +253,11 @@ const formularios = {
     if (!nombre) return;
     const padreId = form.elements.padre ? (form.elements.padre.value || null) : (g ? g.padreId : (v.padreId || null));
     // Dos globos pueden llamarse igual solo si tienen padres distintos
-    const repetido = estado.globos.some((x) => x !== g && (x.padreId || null) === padreId && x.nombre.trim().toLowerCase() === nombre.toLowerCase());
+    const repetido = estado.globos.find((x) => x !== g && (x.padreId || null) === padreId && x.nombre.trim().toLowerCase() === nombre.toLowerCase());
     if (repetido) {
       const error = $('error-nombre');
-      error.textContent = 'Ya hay un globo con ese nombre ahí. Cámbiale algo para distinguirlos.';
+      error.textContent = repetido.estadoGlobo === 'soltado' ? 'Ese nombre lo tiene un globo que soltaste. Elimínalo en ARCHIVO, o usa otro nombre.'
+        : 'Ya hay un globo con ese nombre ahí. Cámbiale algo para distinguirlos.';
       error.classList.remove('oculto');
       return;
     }

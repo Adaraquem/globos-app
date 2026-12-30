@@ -26,6 +26,11 @@ function campoRepeticion(rep) {
 function htmlRepite(a) {
   return a.repite ? '<span class="t-repite"><i class="icono-repite" aria-hidden="true"></i>' + textoRepeticion(a.repite) + '</span>' : '';
 }
+// El botón de la caneca, igual en las tareas y en el historial
+function botonEliminar(a) {
+  return '<button class="eliminar" data-accion="eliminar-tarea" data-id="' + a.id + '" title="Eliminar" aria-label="Eliminar: ' + escapar(a.titulo) + '">' +
+    '<svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 0h2v1h3v1H1V1h3zM2 3h6v7H2zM3 4v5h1V4zM6 4v5h1V4z" fill-rule="evenodd"/></svg></button>';
+}
 function ordenDeTareas(a, b) {
   if (a.vence && b.vence && a.vence !== b.vence) return a.vence < b.vence ? -1 : 1;
   if (a.vence && !b.vence) return -1;
@@ -40,7 +45,7 @@ function htmlTarea(a, v) {
       '<label class="en-linea">PARA EL <input type="date" name="vence" value="' + (a.vence || '') + '"></label>' +
       campoRepeticion(a.repite) +
       '<div class="botones" style="margin-top:2px"><button class="boton principal">GUARDAR</button>' +
-      '<button type="button" class="boton" data-accion="quitar-tarea" data-id="' + a.id + '">QUITAR</button>' +
+      '<button type="button" class="boton" data-accion="eliminar-tarea" data-id="' + a.id + '">ELIMINAR</button>' +
       '<button type="button" class="boton suave" data-accion="abrir-tarea" data-id="">CANCELAR</button></div></form>';
   }
   const titulo = '<div class="t-titulo" data-accion="abrir-tarea" data-id="' + a.id + '">' + escapar(a.titulo) + htmlRepite(a) +
@@ -48,11 +53,11 @@ function htmlTarea(a, v) {
   if (enEspera(a)) {
     // Todavía no le toca: se ve, pero no se puede marcar.
     const cuando = diasEntre(hoy(), a.vence) === 1 ? 'MAÑANA' : fechaCorta(a.vence);
-    return '<div class="tarea espera"><span class="casilla espera" aria-hidden="true"></span>' + titulo + '<span class="t-vence">' + cuando + '</span></div>';
+    return '<div class="tarea espera"><span class="casilla espera" aria-hidden="true"></span>' + titulo + '<span class="t-vence">' + cuando + '</span>' + botonEliminar(a) + '</div>';
   }
   const vence = a.vence ? '<span class="t-vence">' + (numeroDeDia(a.vence) < numeroDeDia(hoy()) ? 'ERA ' : '') + fechaCorta(a.vence) + '</span>' : '<span></span>';
   return '<div class="tarea"><button class="casilla" data-accion="marcar" data-id="' + a.id + '" aria-label="Completar: ' + escapar(a.titulo) + '"></button>' +
-    titulo + vence + '</div>';
+    titulo + vence + botonEliminar(a) + '</div>';
 }
 function bloqueTareas(g, v, titulo) {
   const dia = hoy();
@@ -64,7 +69,7 @@ function bloqueTareas(g, v, titulo) {
   for (const a of paraHoy) html += htmlTarea(a, v);
   for (const a of hechasHoy) {
     html += '<div class="tarea hecha"><button class="casilla hecha" data-accion="desmarcar" data-id="' + a.id + '" aria-label="Desmarcar: ' + escapar(a.titulo) + '"></button>' +
-      '<div class="t-titulo">' + escapar(a.titulo) + htmlRepite(a) + '</div><span class="t-vence">HOY</span></div>';
+      '<div class="t-titulo">' + escapar(a.titulo) + htmlRepite(a) + '</div><span class="t-vence">HOY</span>' + botonEliminar(a) + '</div>';
   }
   if (luego.length) {
     html += '<span class="rotulo-campo espera-rotulo">Vuelven pronto</span>';
@@ -132,9 +137,9 @@ function bloqueEstado(g) {
   }
   return html + '</div>';
 }
-function bloqueHistorial(g) {
-  const hechas = accionesDe(g).filter((a) => a.estado === 'completada' && a.completadaEn)
-    .sort((a, b) => (a.completadaEn < b.completadaEn ? 1 : -1)).slice(0, 6);
+function bloqueHistorial(g, v) {
+  const todas = accionesDe(g).filter((a) => a.estado === 'completada' && a.completadaEn)
+    .sort((a, b) => (a.completadaEn < b.completadaEn ? 1 : -1)), hechas = todas.slice(0, v.cuantasHechas || 6), faltan = todas.length - hechas.length;
   const rescates = estado.rescates.filter((r) => r.globoId === g.id).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 6);
   if (!hechas.length && !rescates.length) return '';
   let html = '<div class="bloque"><h3>HISTORIAL</h3>';
@@ -142,8 +147,9 @@ function bloqueHistorial(g) {
     html += '<span class="rotulo-campo">Últimas veces que lo tocaste</span>';
     for (const a of hechas) {
       html += '<div class="fila-historia"><span class="dato tenue">' + fechaCorta(diaDeAccion(a)) + '</span><span class="dato">' + escapar(a.titulo) + '</span>' +
-        (g.estadoGlobo === 'activo' && !serieViva(a) ? '<button class="boton mini" data-accion="repetir" data-id="' + a.id + '" title="Volver a ponerla como pendiente" aria-label="Repetir: ' + escapar(a.titulo) + '">OTRA VEZ</button>' : '<span></span>') + '</div>';
+        (g.estadoGlobo === 'activo' && !serieViva(a) ? '<button class="boton mini" data-accion="repetir" data-id="' + a.id + '" title="Volver a ponerla como pendiente" aria-label="Repetir: ' + escapar(a.titulo) + '">OTRA VEZ</button>' : '<span></span>') + botonEliminar(a) + '</div>';
     }
+    if (faltan) html += '<button class="enlace" data-accion="ver-mas-hechas">ver más (' + faltan + ')</button>';
   }
   if (rescates.length) {
     html += '<span class="rotulo-campo" style="margin-top:14px">Rescates</span>';
@@ -160,20 +166,23 @@ function plantillaGlobo(v) {
   const soltado = g.estadoGlobo === 'soltado', padre = esPadre(g), propias = tieneTareasPropias(g);
   const dueno = g.padreId ? buscarGlobo(g.padreId) : null;
   let html = cabeza((dueno ? '<span class="migas">' + escapar(dueno.nombre) + ' /</span>' : '') + escapar(g.nombre),
-    '<canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>');
+    '<canvas class="icono-globo" width="14" height="19" data-color="' + g.color + '" data-material="' + g.material + '"></canvas>',
+    soltado ? '' : '<button class="boton" data-accion="editar" data-id="' + g.id + '">EDITAR</button>');
   html += '<div class="v-cuerpo">';
   if (soltado) {
     html += '<div class="bloque"><h3>GLOBO SOLTADO</h3><p class="dato">Lo soltaste el ' + fechaCorta(g.soltadoEn || hoy()) + '. Su historial sigue aquí.</p>' +
-      '<div class="botones"><button class="boton principal" data-accion="recuperar" data-id="' + g.id + '">VOLVER A AGARRARLO</button></div></div>';
+      '<div class="botones"><button class="boton principal" data-accion="recuperar" data-id="' + g.id + '">VOLVER A AGARRARLO</button>' +
+      '<button class="boton suave" data-accion="eliminar-globo" data-id="' + g.id + '">ELIMINAR GLOBO</button></div></div>';
   }
   if ((!padre || propias) && !soltado) html += bloqueTareas(g, v, padre ? 'TAREAS PROPIAS' : 'TAREAS');
   if (padre) html += bloqueRacimo(g, propias);
   html += bloqueEstado(g);
   if (g.notaProposito) html += '<div class="bloque"><h3>POR QUÉ IMPORTA</h3><p class="lectura">' + escapar(g.notaProposito) + '</p></div>';
-  html += bloqueHistorial(g);
+  html += bloqueHistorial(g, v);
   if (!soltado) {
-    html += '<div class="bloque"><div class="botones" style="margin-top:0"><button class="boton" data-accion="editar" data-id="' + g.id + '">EDITAR</button>' +
-      '<button class="boton suave" data-accion="soltar" data-id="' + g.id + '">SOLTAR GLOBO</button></div></div>';
+    html += '<div class="bloque"><div class="botones" style="margin-top:0"><button class="boton" data-accion="soltar" data-id="' + g.id + '">SOLTAR GLOBO</button>' +
+      '<button class="boton suave" data-accion="eliminar-globo" data-id="' + g.id + '">ELIMINAR GLOBO</button></div>' +
+      '<p class="dato tenue">Soltarlo lo guarda en el archivo con su historial. Eliminarlo lo borra del todo.</p></div>';
   }
   return html + '</div>';
 }
@@ -245,7 +254,7 @@ function plantillaArchivo() {
     html += '<button class="fila-hijo" data-accion="abrir-globo" data-id="' + g.id + '"><i class="punto" style="background:' + g.color + '"></i>' +
       '<span class="nombre">' + escapar(g.nombre) + '</span><span class="dato tenue">' + fechaCorta(g.soltadoEn || hoy()) + '</span></button>';
   }
-  return html + '<p class="dato tenue" style="margin-top:12px">Soltar no borra nada. Toca un globo para ver su historial o volver a agarrarlo.</p></div></div>';
+  return html + '<p class="dato tenue" style="margin-top:12px">Soltar no borra nada. Toca un globo para ver su historial, volver a agarrarlo o eliminarlo del todo.</p></div></div>';
 }
 function plantillaConfirmar(v) {
   // Con "escribir", además hay que teclear esa palabra

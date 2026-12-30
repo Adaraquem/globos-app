@@ -109,6 +109,80 @@ prueba('los hijos se congelan y vuelven con su padre', () => {
   pasarDias(8); cerca(h.altura, 0.4375);
 });
 
+grupo('Eliminar');
+prueba('un globo eliminado se va con todo lo suyo, y solo lo suyo', async () => {
+  const g = globoEnAltura(0.9, { nombre: 'A' }), otro = crearGlobo({ nombre: 'B' });
+  atender(g); fijarMotivo(g.id, hoy(), 'olvido'); pasarDias(1); atender(g); crearAccion(g, 'Pendiente'); atender(otro, 'De B');
+  soltarGlobo(g);
+  eliminarGlobo(g);
+  igual([estado.globos.map((x) => x.nombre), estado.acciones.map((a) => a.titulo), estado.motivos, estado.rescates], [['B'], ['De B'], [], []]);
+  await almacen.terminar();
+  const quedan = AlmacenLocal.leerTodo();
+  igual([quedan.globos, quedan.calculos, quedan.acciones].map((l) => l.length).concat(quedan.motivos.length, quedan.rescates.length), [1, 1, 1, 0, 0], 'en el disco');
+});
+prueba('lo que esperaba turno para guardarse no revive al globo eliminado', async () => {
+  const g = crearGlobo({ nombre: 'A' });
+  atender(g); eliminarGlobo(g);                     // todo antes de que la cola escriba nada
+  await almacen.terminar();
+  const quedan = AlmacenLocal.leerTodo();
+  igual([quedan.globos, quedan.calculos, quedan.acciones], [[], [], []]);
+});
+prueba('al eliminar un racimo, sus globos quedan en el cielo con la altura que tenían', () => {
+  const p = crearGlobo({ nombre: 'P' }), h = globoEnAltura(0.4, { nombre: 'H', padreId: p.id });
+  atender(h, 'Una');
+  const altura = h.altura;
+  eliminarGlobo(p);
+  igual([h.padreId, estaEnEscena(h), estado.acciones.length], [null, true, 1]); cerca(h.altura, altura);
+});
+prueba('al eliminar un racimo soltado, los globos que se congelaron con él vuelven con gracia', () => {
+  const p = crearGlobo({ nombre: 'P' }), h = crearGlobo({ nombre: 'H', padreId: p.id });
+  pasarDias(8); soltarGlobo(p); pasarDias(10);
+  eliminarGlobo(p);
+  igual([estaEnEscena(h), h.graciaDesde], [true, '2026-03-19']); cerca(h.altura, 0.25);
+});
+prueba('al eliminar el último hijo, el padre vuelve a tener altura propia, con gracia', () => {
+  const p = crearGlobo({ nombre: 'P' }), h = crearGlobo({ nombre: 'H', padreId: p.id });
+  pasarDias(20); eliminarGlobo(h);
+  igual([esPadre(p), p.graciaDesde], [false, '2026-03-21']); cerca(p.altura, 0);
+});
+prueba('eliminar una tarea pendiente no cambia nada más', () => {
+  const g = globoEnAltura(0.5); atender(g);
+  const antes = foto(), a = crearAccion(g, 'Error');
+  quitarAccion(a);
+  igual([foto(), estado.acciones.length], [antes, 1]);
+});
+prueba('eliminar una tarea completada otro día: la altura queda como si nunca se hubiera hecho', () => {
+  const g = crearGlobo({ nombre: 'A' }), sin = crearGlobo({ nombre: 'Sin' });
+  pasarDias(3); const a = atender(g).accion;
+  pasarDias(9); igual(g.altura < sin.altura, true);
+  quitarAccion(a);
+  cerca(g.altura, sin.altura); igual(g.diario, sin.diario);
+});
+prueba('si ese día hubo otra tarea, el globo no se mueve', () => {
+  const g = crearGlobo({ nombre: 'A' });
+  pasarDias(3); const a = atender(g).accion; atender(g);
+  pasarDias(9); const altura = g.altura;
+  quitarAccion(a); cerca(g.altura, altura);
+});
+prueba('eliminar la tarea que hizo salir la paloma deshace el rescate y su motivo', () => {
+  const g = globoEnAltura(0.1, { periodicidadX: 30 }), a = atender(g).accion;
+  fijarMotivo(g.id, hoy(), 'olvido'); pasarDias(5);
+  igual(estado.rescates.length, 1);
+  quitarAccion(a);
+  cerca(g.altura, 0.1); igual([g.rescate, estado.rescates, estado.motivos], [null, [], []]);
+});
+prueba('eliminar una completada que se repite no corta la serie', () => {
+  const g = crearGlobo({ nombre: 'A' }), a = crearAccion(g, 'Regar', { cada: 1, unidad: 'dia' });
+  completarAccion(a); quitarAccion(a);
+  igual(estado.acciones.map((x) => [x.estado, x.vence]), [['pendiente', '2026-03-02']]);
+});
+prueba('en un globo soltado también se puede corregir el historial', () => {
+  const g = crearGlobo({ nombre: 'A', periodicidadX: 1 });
+  pasarDias(3); const a = atender(g).accion; cerca(g.altura, 0.4375 / 2);
+  soltarGlobo(g); pasarDias(4); quitarAccion(a);
+  cerca(g.altura, 0.4375); igual([g.estadoGlobo, g.ultimoRecalculo], ['soltado', '2026-03-04']);
+});
+
 grupo('Tareas que se repiten');
 prueba('al completarla aparece la siguiente; al desmarcarla se va', () => {
   const g = crearGlobo({ nombre: 'A' });

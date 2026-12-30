@@ -47,6 +47,8 @@ const bajar = async (quien) => (await como(quien, 'select public.bajar_todo() as
 async function sincronizar(quien, cambios, { reemplazar = false, desde = 0, hora = '' } = {}) {
   return (await como(quien, `select public.sincronizar($1::jsonb, $2, $3, $4) as x from set_config('prueba.hora', $5, true)`, [JSON.stringify(cambios), 'prueba', desde, reemplazar, String(hora)]))[0].x;
 }
+// Lo mismo que pide nube.sincronizar() en js/02b-nube.js, como lo escribe la API
+const eliminarGlobos = (quien, ids) => como(quien, 'update public.globos set borrado_en = now() where id = any($1) and borrado_en is null returning id', [ids]);
 const subir = (quien, cambios, reemplazar = false) => sincronizar(quien, cambios, { reemplazar });
 
 /* --- La app, sin pantalla --- */
@@ -145,6 +147,15 @@ await prueba('borrar gana: una tarea quitada no revive, salvo al reemplazar todo
   await subir(YO, paquete); igual((await bajar(YO)).acciones, [], 'al volver a subirla');
   await subir(YO, paquete, true); igual((await bajar(YO)).acciones.length, 1);
 });
+await prueba('un globo eliminado no baja, no revive, y lo que tenía adentro sale del racimo', async () => {
+  const paquete = { ...vacio(), globos: [globo('p'), globo('h', { padre_id: 'p' })], acciones: [accion('a1', 'p'), accion('a2', 'h')] };
+  await subir(OTRO, paquete, true); await subir(YO, paquete, true);
+  igual((await eliminarGlobos(YO, ['p', 'no-existe'])).map((f) => f.id), ['p']);
+  await subir(YO, { ...vacio(), globos: [globo('p', { nombre: 'Editado' })], acciones: [accion('a3', 'p')] });      // otro dispositivo que no se había enterado
+  const t = await bajar(YO);
+  igual([t.globos.map((g) => [g.id, g.padre_id]), t.acciones.map((a) => a.id)], [[['h', null]], ['a2']]);
+  igual((await bajar(OTRO)).globos.length, 2, 'la otra cuenta'); igual(await eliminarGlobos(EXTRANO, ['p', 'h']), []);
+});
 await prueba('reemplazar todo retira lo anterior con todo lo suyo', async () => {
   const dia = '2026-03-01';
   await subir(YO, { ...vacio(), globos: [globo('g1')], versiones: [version('g1', dia)], acciones: [accion('a1', 'g1')], motivos: [conHoras({ globo_id: 'g1', iniciado_dia: dia, motivo: 'olvido' })], bitacora: [{ globo_id: 'g1', dia, altura: 0 }] }, true);
@@ -240,7 +251,11 @@ if (parte !== 'esquema') {
     const lista = db.exec(`insert into auth.users values ('${cuenta}', 'prueba${n}@ejemplo.com', now()); insert into privado.cuentas_permitidas values ('prueba${n}@ejemplo.com');`);
     return {
       bajar: async () => { await lista; return bajar(cuenta); },
-      sincronizar: async (cambios, dispositivo, desde, reemplazar) => { await lista; return sincronizar(cuenta, cambios, { desde, reemplazar, hora: hora() }); },
+      sincronizar: async (cambios, dispositivo, desde, reemplazar) => {
+        await lista;
+        await eliminarGlobos(cuenta, cambios.quitados.globos.map((g) => g.id));
+        return sincronizar(cuenta, cambios, { desde, reemplazar, hora: hora() });
+      },
     };
   };
   vm.runInContext('crearServidor = crearServidorDeVerdad;', app);

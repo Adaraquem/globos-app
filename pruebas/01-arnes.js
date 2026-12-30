@@ -62,8 +62,9 @@ function globoEnAltura(altura, datos) {
 
 /* --- Una vida al azar, pero siempre la misma para cada semilla ---
    Usa las mismas funciones que los botones. No toca a los hijos de un padre
-   soltado (están congelados con él). */
-function vivir(semilla, dias, alCerrarElDia) {
+   soltado (están congelados con él). "extras" son operaciones de más: van aparte
+   para que las vidas grabadas en 02-referencia.js sigan siendo las mismas. */
+function vivir(semilla, dias, alCerrarElDia, extras) {
   let s = semilla;
   const azar = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
   const uno = (lista) => lista[Math.floor(azar() * lista.length)];
@@ -100,9 +101,11 @@ function vivir(semilla, dias, alCerrarElDia) {
     },
     soltar() { const g = uno(enCielo()); if (g) soltarGlobo(g); },
     recuperar() { const g = uno(estado.globos.filter((x) => x.estadoGlobo === 'soltado')); if (g) recuperarGlobo(g); },
+    eliminar() { const g = uno(estado.globos); if (g) eliminarGlobo(g); },
+    borrarHecha() { const a = uno(estado.acciones.filter((x) => x.estado === 'completada')); if (a) quitarAccion(a); },
     parametros() { cambiarParametros({ lambdaCaucho: 0.1 + Math.floor(azar() * 4) / 10, dmaxCaucho: 2 + Math.floor(azar() * 6) }); },
   };
-  const bolsa = ['crear', 'tarea', 'tarea', 'tarea', 'completar', 'completar', 'completar', 'completar', 'completar', 'completar', 'desmarcar', 'quitar', 'editar', 'soltar', 'recuperar', 'recuperar'];
+  const bolsa = ['crear', 'tarea', 'tarea', 'tarea', 'completar', 'completar', 'completar', 'completar', 'completar', 'completar', 'desmarcar', 'quitar', 'editar', 'soltar', 'recuperar', 'recuperar'].concat(extras || []);
   ops.crear(); ops.crear();
   for (let d = 0; d < dias; d++) {
     const cuantas = Math.floor(azar() * 5);

@@ -49,7 +49,7 @@ label.campo { display: block; margin: 0 0 14px; font-size: 10px; color: var(--te
 label.campo > span { display: block; margin-bottom: 6px; }
 
 /* tareas */
-.tarea { display: grid; grid-template-columns: 38px 1fr auto; gap: 4px; align-items: start; padding: 7px 0; border-bottom: 2px dotted var(--panel-2); }
+.tarea { display: grid; grid-template-columns: 38px 1fr auto auto; gap: 4px; align-items: start; padding: 7px 0; border-bottom: 2px dotted var(--panel-2); }
 .casilla { position: relative; width: 28px; height: 28px; margin: 1px 0 0 2px; padding: 0; border: 0; cursor: pointer; background: #04040E; box-shadow: inset 0 0 0 3px var(--tinta); }
 .casilla.hecha { background: var(--verde); box-shadow: inset 0 0 0 3px var(--verde); }
 .casilla.hecha::after {
@@ -60,6 +60,10 @@ label.campo > span { display: block; margin-bottom: 6px; }
 .tarea.hecha .t-titulo { color: var(--tenue); text-decoration: line-through; cursor: default; }
 .t-nota { display: block; font-family: var(--f-lectura); font-size: 12px; line-height: 1.35; color: var(--tenue); margin-top: 2px; }
 .t-vence { font-family: var(--f-datos); font-size: 17px; color: var(--tenue); padding-top: 7px; white-space: nowrap; }
+.eliminar { width: 34px; height: 34px; padding: 9px; border: 0; background: none; cursor: pointer; color: var(--tenue); }
+.eliminar svg { display: block; width: 16px; height: 16px; }
+.eliminar:hover, .eliminar:focus-visible { color: var(--rosa); }
+.eliminar:focus-visible { outline: 2px solid var(--amarillo); }
 .nueva-tarea { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 12px; }
 .nueva-tarea > .boton { min-width: 44px; font-size: 16px; font-weight: 700; }
 .tarea-editor { display: grid; gap: 10px; padding: 10px 0 12px; border-bottom: 2px dotted var(--panel-2); }
@@ -110,7 +114,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: var(--amarillo); }
 
 /* historial */
-.fila-historia { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; padding: 2px 0; }
+.fila-historia { display: grid; grid-template-columns: 62px 1fr auto auto; gap: 8px; align-items: center; padding: 2px 0; }
 .fila-historia .dato { margin: 2px 0; overflow-wrap: anywhere; }
 
 /* formulario de globo */

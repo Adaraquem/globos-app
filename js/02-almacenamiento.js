@@ -98,6 +98,10 @@ const AlmacenLocal = {
 
   async leerGlobos() { return this._leer('globos', []); },               // solo los hechos
   async guardarGlobo(hechos) { this._guardarEnLista('globos', hechos); },
+  async eliminarGlobo(id) {      // con todo lo suyo: bitácora, tareas, motivos y rescates
+    for (const nombre of ['globos', 'calculos']) this._quitarDeLista(nombre, id);
+    for (const nombre of ['acciones', 'motivos', 'rescates']) this._escribir(nombre, this._leer(nombre, []).filter((x) => x.globoId !== id));
+  },
   async leerCalculos() { return this._leer('calculos', []); },
   async guardarCalculo(calculo) { this._guardarEnLista('calculos', calculo); },
   async leerAcciones() { return this._leer('acciones', []); },
@@ -199,6 +203,14 @@ function conCola(destino) {
     guardarGlobo(globo) {
       encolar('globo/' + globo.id, 'guardarGlobo', hechosDe(globo));
       encolar('calculo/' + globo.id, 'guardarCalculo', calculoDe(globo));
+    },
+    // Lo suyo que todavía esperaba turno se descarta: escribirlo después lo dejaría sin dueño.
+    eliminarGlobo(id) {
+      for (const [clave, cambio] of Array.from(pendientes)) {
+        const valor = JSON.parse(cambio.texto);
+        if (valor && (valor.id === id || valor.globoId === id)) pendientes.delete(clave);
+      }
+      encolar('globo/' + id, 'eliminarGlobo', id);
     },
     guardarAccion(accion) { encolar('accion/' + accion.id, 'guardarAccion', accion); },
     eliminarAccion(id) { encolar('accion/' + id, 'eliminarAccion', id); },

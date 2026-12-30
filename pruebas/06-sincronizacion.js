@@ -31,11 +31,14 @@ function servidorDeMentira(hora) {
     for (const campo in llega.cambios_en) if (llega.cambios_en[campo] >= (vieja.cambios_en[campo] || 0)) { f[campo] = llega[campo]; f.cambios_en[campo] = llega.cambios_en[campo]; }
     return f;
   };
+  // Lo de un globo eliminado no baja, aunque no esté marcado
+  const vivo = (f) => !f.borrado_en && !(f.globo_id && tablas.globos[f.globo_id].borrado_en);
   return {
-    bajar: async () => paquete((f) => !f.borrado_en, (f) => !f.borrado_en),
+    bajar: async () => paquete(vivo, vivo),
     async sincronizar(cambios, dispositivo, desde, reemplazar) {
       cambios = copiar(cambios);
       if (reemplazar) for (const t in tablas) if (t !== 'ajustes') for (const c in tablas[t]) quitar(t, c);
+      for (const g of cambios.quitados.globos) quitar('globos', g.id);      // va antes que lo demás, como en js/02b-nube.js
       const siguientes = [];
       for (const a of cambios.acciones) siguientes.push((tablas.acciones[a.id] || {}).siguiente_id, a.siguiente_id);
       for (const t of ['globos', 'versiones', 'acciones', 'motivos', 'ajustes']) for (const llega of t === 'ajustes' ? [cambios.ajustes].filter(Boolean) : cambios[t]) {
@@ -366,6 +369,38 @@ conNube('editar en uno y quitar en otro: gana quitar, aunque la edición sea pos
   await sinRed(n, 'B', () => { igual(estado.acciones.length, 1, 'B aún la tiene'); editarTarea('Una', { titulo: 'Editada' }); });
   await igualesEnLosDos(); igual(estado.acciones, []);
 });
+conNube('un globo eliminado se va de los dos, con lo suyo, aunque el otro lo haya cambiado después', async (n) => {
+  atender(crearGlobo({ nombre: 'A' }), 'Una'); crearGlobo({ nombre: 'Queda' }); await estrenar(); await abrirEnB();
+  await usarDispositivo('A'); eliminarGlobo(globoLlamado('A')); await sincronizar(); igual(pendientes(), 0);
+  minutos(5);
+  await sinRed(n, 'B', () => { const g = globoLlamado('A'); editarGlobo(g, { nombre: 'Editado' }); atender(g, 'Dos'); });
+  await igualesEnLosDos();
+  igual([estado.globos.map((g) => g.nombre), estado.acciones, (await n.bajar()).acciones], [['Queda'], [], []]);
+  crearGlobo({ nombre: 'A' }); await igualesEnLosDos(); igual(estado.globos.length, 2, 'el nombre quedó libre');
+});
+conNube('eliminar sin red también llega, y un globo que nunca se subió no deja rastro', async (n) => {
+  crearGlobo({ nombre: 'A' }); await estrenar(); await abrirEnB();
+  await sinRed(n, 'A', () => { eliminarGlobo(globoLlamado('A')); const g = crearGlobo({ nombre: 'Error' }); atender(g); eliminarGlobo(g); });
+  await igualesEnLosDos();
+  igual([estado.globos, estado.acciones, (await n.bajar()).globos], [[], [], []]);
+});
+conNube('eliminar un racimo en uno y meterle un globo en el otro: ese globo se queda, fuera del racimo', async (n) => {
+  for (const nombre of ['P', 'H']) { crearGlobo({ nombre: nombre }); minutos(1); }
+  await estrenar(); await abrirEnB();
+  await sinRed(n, 'B', () => { editarGlobo(globoLlamado('H'), { padreId: globoLlamado('P').id }); crearGlobo({ nombre: 'Nuevo', padreId: globoLlamado('P').id }); });
+  minutos(5);
+  await usarDispositivo('A'); eliminarGlobo(globoLlamado('P')); await sincronizar();
+  await igualesEnLosDos();
+  igual(estado.globos.map((g) => [g.nombre, g.padreId, estaEnEscena(g)]).sort(), [['H', null, true], ['Nuevo', null, true]]);
+});
+conNube('eliminar del historial una tarea de otro día rehace la altura en los dos', async () => {
+  crearAccion(crearGlobo({ nombre: 'A', periodicidadX: 1 }), 'Una'); await estrenar(); await abrirEnB();
+  await usarDispositivo('A'); pasarDias(3); completarAccion(tareaLlamada('Una')); fijarMotivo(estado.globos[0].id, hoy(), 'olvido'); await sincronizar();
+  pasarDias(3); await igualesEnLosDos(); const con = estado.globos[0].altura;
+  await usarDispositivo('A'); quitarAccion(tareaLlamada('Una'));
+  await igualesEnLosDos();
+  igual([estado.acciones, estado.motivos, estado.rescates, estado.globos[0].altura > con], [[], [], [], true]);
+});
 conNube('soltar en uno y completar una tarea en el otro: queda soltado, con la tarea en su historial', async (n) => {
   crearAccion(crearGlobo({ nombre: 'A' }), 'Una'); await estrenar(); await abrirEnB();
   await sinRed(n, 'B', () => { pasarDias(1); completarAccion(tareaLlamada('Una')); });
@@ -428,8 +463,8 @@ conNube('un reloj que no se corrige no gana para siempre: los días futuros no l
 });
 
 /* Dos vidas al azar a la vez, con y sin red. Al final los dos deben decir lo mismo. */
-for (const semilla of [3, 14, 25, 36, 47, 58]) {
-  conNube('dos dispositivos al azar (' + semilla + ') terminan iguales', async (n) => {
+for (const [semilla, extras] of [3, 14, 25, 36, 47, 58].map((s) => [s]).concat([3, 14, 25, 36, 47, 58].map((s) => [s, ['eliminar', 'borrarHecha', 'borrarHecha', 'crear']]))) {
+  conNube('dos dispositivos al azar (' + semilla + (extras ? ', eliminando' : '') + ') terminan iguales', async (n) => {
     let s = semilla;
     const azar = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
     vivir(semilla, 8); await estrenar(); await abrirEnB();
@@ -438,7 +473,7 @@ for (const semilla of [3, 14, 25, 36, 47, 58]) {
       let fin = inicio;
       for (const d of turnos) {                    // los dos viven los mismos días, cada uno por su lado
         relojDePruebas = inicio + Math.floor(azar() * 3600000);
-        await sinRed(n, d, () => vivir(Math.floor(azar() * 1e6), 1 + Math.floor(azar() * 3)));
+        await sinRed(n, d, () => vivir(Math.floor(azar() * 1e6), 1 + Math.floor(azar() * 3), null, extras));
         fin = Math.max(fin, relojDePruebas);
       }
       relojDePruebas = fin;                        // y al final se conectan los dos, uno, o ninguno

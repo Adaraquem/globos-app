@@ -308,6 +308,7 @@ const AlmacenSincronizado = {
     }
     return AlmacenLocal.guardarCalculo(calculo);
   },
+  eliminarGlobo(id) { this.anotar({ ['globos/' + id]: ['borrado'] }); return AlmacenLocal.eliminarGlobo(id); },
   eliminarAccion(id) { this.anotar({ ['acciones/' + id]: ['borrado'] }); return AlmacenLocal.eliminarAccion(id); },
   eliminarMotivo(id) { this.anotar({ ['motivos/' + id]: ['borrado'] }); return AlmacenLocal.eliminarMotivo(id); },
   eliminarRescate(id) { this.anotar({ ['rescates/' + id]: null }); return AlmacenLocal.eliminarRescate(id); },
@@ -335,7 +336,7 @@ function armarCambios(porSubir) {
   };
   const cambios = {
     globos: [], versiones: [], acciones: [], motivos: [], calculos: [], rescates: [], bitacora: [], ajustes: null,
-    quitados: { acciones: [], motivos: [], rescates: [], bitacora: [] },
+    quitados: { globos: [], acciones: [], motivos: [], rescates: [], bitacora: [] },
   };
   // Sin campos anotados cuentan todas las columnas, con la hora de ahora.
   const conHoras = (tabla, fila, marca, columnas) => {
@@ -362,7 +363,7 @@ function armarCambios(porSubir) {
     } else {
       const elemento = buscar(tabla, id);
       if (!elemento) {
-        if (tabla === 'acciones') cambios.quitados.acciones.push({ id: id });
+        if (tabla === 'globos' || tabla === 'acciones') cambios.quitados[tabla].push({ id: id });
         else if (cambios.quitados[tabla]) cambios.quitados[tabla].push({ globo_id: globoId, iniciado_dia: dia, hora: (marca.campos && marca.campos.borrado) || ahora });
       } else if (tabla === 'calculos' || tabla === 'rescates') cambios[tabla].push(aFila(tabla, elemento));
       else {

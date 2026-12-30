@@ -561,16 +561,24 @@ function descompletarAccion(accion) {
   almacen.guardarAccion(accion);
   recalcularTodo();
   // Si con eso se deshizo un rescate que salió hoy, su motivo también.
-  if (rescate && rescate.iniciadoEn === hoy() && !globo.rescate) {
-    const id = globo.id + '|' + rescate.iniciadoEn;
-    estado.motivos = estado.motivos.filter((m) => m.id !== id);
-    almacen.eliminarMotivo(id);
-  }
+  if (rescate && rescate.iniciadoEn === hoy() && !globo.rescate) olvidarMotivo(globo.id + '|' + rescate.iniciadoEn);
 }
+function olvidarMotivo(id) {
+  if (!estado.motivos.some((m) => m.id === id)) return;
+  estado.motivos = estado.motivos.filter((m) => m.id !== id);
+  almacen.eliminarMotivo(id);
+}
+// Eliminar una tarea. Si ya estaba completada, deja de contar: la historia del globo se
+// rehace como si nunca se hubiera hecho, y puede quedar más alto.
 function quitarAccion(accion) {
+  const globo = buscarGlobo(accion.globoId), dia = accion.estado === 'completada' ? diaDeAccion(accion) : null;
+  recalcularTodo();                          // si acaba de cambiar el día, primero se cierra el de ayer
   estado.acciones = estado.acciones.filter((a) => a.id !== accion.id);
   almacen.eliminarAccion(accion.id);
+  // Era la única de ese día: si con ella salió una paloma, ese rescate y su motivo ya no existen.
+  if (globo && dia && !contarAcciones(globo, dia, dia)) olvidarMotivo(globo.id + '|' + dia);
   recalcularTodo();
+  if (globo && dia) { rebobinar(globo); almacen.guardarGlobo(globo); }
 }
 function fijarMotivo(globoId, iniciadoEn, motivo) {
   const hecho = { id: globoId + '|' + iniciadoEn, globoId: globoId, iniciadoEn: iniciadoEn, motivo: motivo, respondidoEn: ahora().toISOString() };
@@ -587,6 +595,16 @@ function soltarGlobo(globo) {
   if (rescateActivo(globo)) registrarRescate(globo, globo.rescate, hoy(), false);
   globo.rescate = null;
   globo.estadoGlobo = 'soltado'; globo.soltadoEn = hoy();
+  recalcularTodo();
+}
+// Eliminar sí borra: el globo, sus tareas y su historial, y su nombre queda libre. Los globos
+// que tenga adentro no se van con él: salen del racimo.
+function eliminarGlobo(globo) {
+  recalcularTodo();
+  for (const hijo of estado.globos) if (hijo.padreId === globo.id) hijo.padreId = null;
+  estado.globos = estado.globos.filter((g) => g.id !== globo.id);
+  for (const lista of ['acciones', 'motivos', 'rescates']) estado[lista] = estado[lista].filter((x) => x.globoId !== globo.id);
+  almacen.eliminarGlobo(globo.id);
   recalcularTodo();
 }
 function recuperarGlobo(globo) {

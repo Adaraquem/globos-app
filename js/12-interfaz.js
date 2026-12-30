@@ -100,6 +100,8 @@ function refrescar(sinVentana) {
 
 /* --- Ventana --- */
 function abrirVentana(nuevaVista) {
+  const cuerpo = ventana.querySelector('.v-cuerpo');
+  if (vista && cuerpo && nuevaVista.volverA === vista) vista.desplazamiento = cuerpo.scrollTop;      // al volver, queda donde iba
   vista = nuevaVista;
   pintarVentana(true);
   ventana.classList.add('abierta');
@@ -114,7 +116,7 @@ function cerrarVentana(enSilencio) {
 function pintarVentana(desdeArriba) {
   if (!vista) return;
   const cuerpo = ventana.querySelector('.v-cuerpo');
-  const desplazamiento = cuerpo && !desdeArriba ? cuerpo.scrollTop : 0;
+  const desplazamiento = cuerpo && !desdeArriba ? cuerpo.scrollTop : vista.desplazamiento || 0;
   const globo = vista.tipo === 'globo' ? buscarGlobo(vista.id) : null;
   const acentos = { formulario: '#FFD23B', archivo: '#9A9AC8', pruebas: '#FF7AC8', cuenta: '#3BD4FF', confirmar: '#FFD23B', personalizar: '#FF7AC8' };
   ventana.style.setProperty('--acento', globo ? colorLegible(globo.color) : (acentos[vista.tipo] || '#3BD4FF'));
@@ -128,8 +130,8 @@ function pintarVentana(desdeArriba) {
   });
   if (vista.tipo === 'personalizar') pintarMuestras();
 }
-function cabeza(tituloHtml, iconoHtml) {
-  return '<div class="v-cabeza">' + (iconoHtml || '') + '<h2>' + tituloHtml + '</h2>' +
+function cabeza(tituloHtml, iconoHtml, botonHtml) {
+  return '<div class="v-cabeza">' + (iconoHtml || '') + '<h2>' + tituloHtml + '</h2>' + (botonHtml || '') +
     '<button class="boton cerrar" data-accion="cerrar" aria-label="Cerrar">X</button></div>';
 }
 function htmlMedidor(h) {
@@ -180,4 +182,17 @@ function ejecutarSoltar(g) {
   sonido.soltar();
   refrescar();
   avisar('Soltaste «' + g.nombre + '». Queda en el archivo, con su historial.');
+}
+// "despues" es el panel al que se vuelve (el archivo, el racimo), o null para cerrar
+function ejecutarEliminar(g, despues) {
+  const clave = claveVisibleDe(g), v = clave ? escena.vis[clave] : null;
+  if (v && v.geo && v.item.globo.id === g.id) textoFlotante('PUM!', v.geo.cx, v.geo.cy, g.color);
+  if (escena.padreAbierto === g.id) { escena.padreAbierto = null; escena.vis = {}; }
+  eliminarGlobo(g);
+  cerrarPregunta();
+  if (despues) vista = despues; else cerrarVentana(true);
+  sonido.toque();
+  refrescar(true);
+  if (vista) pintarVentana(true);
+  avisar('Eliminaste «' + g.nombre + '».');
 }

@@ -22,7 +22,7 @@ Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen s
 - Se sincroniza al abrir la app, al volver a ella, 2 segundos después de cada cambio, cada 5 minutos y con **SINCRONIZAR AHORA**.
 - Sin red se sigue usando igual. Lo pendiente queda guardado y se sube cuando vuelve la red.
 - Si todo va bien no se ve nada. Un **!** sobre la nube avisa de un problema: amarillo si se arregla solo (sin red), rojo si necesita que hagas algo.
-- Si cambias lo mismo en dos dispositivos, gana **el último cambio, campo por campo**: el título de uno y la nota del otro se conservan los dos. Quitar una tarea le gana a editarla.
+- Si cambias lo mismo en dos dispositivos, gana **el último cambio, campo por campo**: el título de uno y la nota del otro se conservan los dos. Eliminar un globo o una tarea le gana a editarlos.
 - **IMPORTAR COPIA** y **BORRAR TODO** cambian la nube y todos tus dispositivos. Antes descargan una copia y piden escribir "BORRAR".
 - Con la sesión iniciada no se puede adelantar el reloj ni crear globos de prueba.
 
@@ -31,7 +31,10 @@ Con la sesión iniciada, los globos se guardan además en tu cuenta y aparecen s
 - **+ NUEVO GLOBO** crea un globo. Basta con el nombre.
 - **Tocar un globo** lo abre: primero sus tareas, luego su estado y su historial.
 - **Completar una tarea** es lo único que cuenta como atender un globo. Abrirlo no cuenta.
-- **Tareas que se repiten**: al crear una tarea (o al editarla) se elige en **SE REPITE** cada cuánto vuelve: cada día, cada 2 o 3 días, cada semana, cada 2 semanas, cada mes, u **Otro…** para escribir cuántos días, semanas o meses. Al completarla aparece sola la siguiente, contada desde el día en que la hiciste; mientras le llega el turno espera en **VUELVEN PRONTO** y no se puede marcar. Para dejar de repetirla, ábrela y elige "No se repite", o **QUITAR**.
+- **Editar un globo**: el botón **EDITAR**, arriba en su panel. Se puede cambiar todo: nombre, color, cada cuántos días, peso, material y globo padre. En un racimo, entra a él y toca **RACIMO**.
+- **Eliminar una tarea**: la caneca a su derecha, en la lista o en el historial (**ver más** muestra las viejas). Si ya estaba completada, la altura y las rachas se recalculan como si nunca la hubieras hecho.
+- **Soltar o eliminar un globo**: los dos botones están al final de su panel. Soltarlo lo guarda en **ARCHIVO** con su historial y su nombre sigue ocupado. Eliminarlo lo borra con sus tareas y su historial, y el nombre queda libre. Los globos que tenga adentro no se borran: salen del racimo. No se puede deshacer.
+- **Tareas que se repiten**: al crear una tarea (o al editarla) se elige en **SE REPITE** cada cuánto vuelve: cada día, cada 2 o 3 días, cada semana, cada 2 semanas, cada mes, u **Otro…** para escribir cuántos días, semanas o meses. Al completarla aparece sola la siguiente, contada desde el día en que la hiciste; mientras le llega el turno espera en **VUELVEN PRONTO** y no se puede marcar. Para dejar de repetirla, ábrela y elige "No se repite", o elimínala.
 - **Rachas** (el botón de cuadritos, arriba a la derecha, o la tecla `R`): una rejilla por globo con los días que pasó en tu mano. Cada columna es una semana y cada casilla un día. Grande y de su color: en la mano. Más pequeña y apagada: elevado, como se ve el globo lejos en el cielo. Un puntito: ese día no estaba. El píxel claro en la esquina marca los días en que completaste una tarea. Toca un día para ver qué pasó.
 - **Un racimo** (globo con hijos) se abre como una pantalla propia. `< VOLVER` regresa.
 - **Personalizar**: toca la foto de arriba a la izquierda, al muñeco, el botón de la camiseta o la tecla `P`.
@@ -135,7 +138,7 @@ globos-app/
 | Qué tan fluida es la animación | `js/11-escena.js` (`CUADROS_POR_SEGUNDO`) |
 | Los textos de los paneles | `js/13-paneles.js` |
 | Las opciones de "Se repite" de las tareas | `js/01-configuracion.js` (`OPCIONES_REPETICION`) |
-| Cómo se repite una tarea (cuándo vuelve, qué pasa al desmarcarla) | `js/04-mecanica.js` ("Tareas que se repiten") |
+| Cómo se repite una tarea (cuándo vuelve, qué pasa al desmarcarla o eliminarla) | `js/04-mecanica.js` ("Tareas que se repiten") |
 | La pantalla de rachas: rejilla, racha, resumen | `js/16-rachas.js` (dibujo) y `css/rachas.css` (aspecto) |
 | La zona horaria o la hora en que termina un día | `js/03-estado.js` (`zonaHoraria`, `horaDeCorte`). Vale para quien empieza de cero: lo ya guardado manda. |
 | Lo que pasa al tocar un botón | `js/14-acciones.js` |

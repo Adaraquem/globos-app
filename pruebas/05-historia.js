@@ -99,8 +99,9 @@ prueba('sin tope de días: tres años', () => {
   llegaTarde(g, '2026-03-05');
   igual(Object.keys(g.diario).length, 1101); igual(g.diario['2026-03-12'], 0);
 });
-for (const semilla of [7, 21, 99, 1234, 5150, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11]) {
-  prueba('en una vida cualquiera no cambia nada (semilla ' + semilla + ')', () => {
+const ELIMINANDO = ['eliminar', 'borrarHecha', 'borrarHecha', 'crear'];
+for (const [semilla, extras] of [7, 21, 99, 1234, 5150, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11].map((s) => [s]).concat([7, 21, 99, 1234, 5150, 1, 2, 3, 4, 5].map((s) => [s, ELIMINANDO]))) {
+  prueba('en una vida cualquiera no cambia nada (semilla ' + semilla + (extras ? ', eliminando' : '') + ')', () => {
     vivir(semilla, 150, (d) => {
       if (d % 5) return;
       const antes = retrato();
@@ -115,6 +116,7 @@ for (const semilla of [7, 21, 99, 1234, 5150, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11]) {
         mismaLista(otro.diario, g.diario, que + ', bitácora');
       });
       mismaLista(despues.rescates, antes.rescates, hoy() + ' rescates');
-    });
+      igual(['acciones', 'motivos', 'rescates'].map((l) => estado[l].filter((x) => !buscarGlobo(x.globoId)).length), [0, 0, 0], 'sin dueño');
+    }, extras);
   });
 }

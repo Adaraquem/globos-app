@@ -1,5 +1,6 @@
 /* GLOBOS — js/02b-nube.js   (el orden de carga está en index.html)
-   La ÚNICA parte que habla con Supabase: la sesión y las dos funciones del servidor. */
+   La ÚNICA parte que habla con Supabase: la sesión, las dos funciones del servidor y
+   la marca de los globos eliminados. */
 'use strict';
 
 /* ---------------------------------------------------------------------------
@@ -75,8 +76,8 @@ const nube = {
     if (error) throw error;
   },
 
-  async _llamar(funcion, valores, ms) {
-    const { data, error, status } = await this.cliente.rpc(funcion, valores).abortSignal(AbortSignal.timeout(ms));
+  async _pedir(consulta, ms) {
+    const { data, error, status } = await consulta.abortSignal(AbortSignal.timeout(ms));
     if (!error) return data;
     const fallo = new Error(error.message);
     fallo.noPermitida = error.message === 'cuenta_no_permitida';
@@ -84,9 +85,14 @@ const nube = {
     fallo.rechazado = status >= 400 && status < 500 && ![401, 408, 429].includes(status);
     throw fallo;
   },
-  bajar(ms) { return this._llamar('bajar_todo', {}, ms); },
+  bajar(ms) { return this._pedir(this.cliente.rpc('bajar_todo', {}), ms); },
   // Sube lo pendiente y devuelve lo que cambió en la nube desde "desde", con la hora del servidor.
-  sincronizar(cambios, dispositivo, desde, reemplazar, ms) {
-    return this._llamar('sincronizar', { p_cambios: cambios, p_dispositivo: dispositivo, p_desde: desde, p_reemplazar: reemplazar }, ms);
+  async sincronizar(cambios, dispositivo, desde, reemplazar, ms) {
+    // Un globo eliminado se marca en su tabla, sin la función: basta con eso, porque lo suyo
+    // cuelga de él y ya no baja. Va primero, para que la función saque del racimo a los hijos
+    // que otro dispositivo le haya puesto. Si algo se corta en medio, repetirlo no daña nada.
+    const quitados = cambios.quitados.globos.map((g) => g.id);
+    if (quitados.length) await this._pedir(this.cliente.from('globos').update({ borrado_en: new Date().toISOString(), dispositivo: dispositivo }).in('id', quitados).is('borrado_en', null), ms);
+    return this._pedir(this.cliente.rpc('sincronizar', { p_cambios: cambios, p_dispositivo: dispositivo, p_desde: desde, p_reemplazar: reemplazar }), ms);
   },
 };
